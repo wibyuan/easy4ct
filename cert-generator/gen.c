@@ -630,37 +630,9 @@ static int cond_n[DEPTH_MAX + 2], cond_m[DEPTH_MAX + 2];
 /* （sym_dispose 已由 build_loop 内的 S 扫描游标取代——叶级在环需要
  * 逐候选 probe，而非一次取首命中。） */
 
-/* （架构决定：毂盖 (H1) 判定（CheckBound 递归核算）由对抗器裁决并回传线索；
- *  生成器不再复刻该重判逻辑，避免两套同源实现的偏差风险。 ） */
-
-
-/* ── 毂盖形态族（自对，纯算术 (H2) 预算筛选；(H1) 由对抗器裁决）。
- * 族表经消融实验裁剪：初版 16 形态中 12 个零命中（probe 全废），
- * 仅保留实测有命中的 4 形态——全部为"端点小值 + 中部大值"谱系
- * （含 RSST 两形态与搜索自发现的两个形态）。 ---- */
-#define NFAM 4
-static const int fam_v[NFAM][12] = {
-    {2, 4, 5, 5, 5, 5, 5, 5, 5, 5, 4, 0},            /* Σ50，RSST 第一 H 形态，命中率22% */
-    {4, 3, 4, 5, 5, 5, 5, 5, 5, 5, 4, 0},            /* Σ50，RSST 第二 H 形态，命中率 3% */
-    {3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 3, 0},            /* Σ50，自发现形态，命中率29% */
-    {5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 0},            /* Σ47，自发现形态，命中率33% */
-};
-
-static bool make_hubcap_fam(int d, int fam, hubcap *H)
-{
-    if (fam < 0 || fam >= NFAM) return false;
-    long sum = 0;
-    for (int i = 1; i <= d; i++) {
-        int v = fam_v[fam][i - 1];
-        if (v <= 0) return false;
-        H->x[i - 1] = i;
-        H->y[i - 1] = i;
-        H->v[i - 1] = v;
-        sum += v;
-    }
-    H->ntri = d;
-    return sum <= 10L * (d - 6);            /* 纯算术 (H2) 预算 */
-}
+/* （毂盖 v 不再来自形态族：由对抗库 L_d 查询 API 精确给出
+ * （verify_rv --query，单一权威实现），族表枚举与本地 CheckBound
+ * 复刻均已移除。） */
 
 /* ── 对抗：fork+exec verify_rv（逐字节壳）与原版 discharge，双验收 ── */
 static const char *BC_ABS;      /* verify_rv 绝对路径（argv 注入） */
@@ -722,7 +694,6 @@ static const char *canddir = "out";
 static long g_probes, g_accepts;       /* 进度观测 */
 static int g_maxlen;
 static long g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red;   /* 拒因分类 */
-static long fam_acc[NFAM], fam_rej[NFAM];               /* per-fam 命中分布 */
 
 /* ── L0 记忆化：叶裁决缓存（轴状态+候选 → 拒绝）。
  * 对抗器裁决是状态的确定函数（H: f(A,v)；S: g(A,T,k,ε)），DFS 回溯中
@@ -795,11 +766,9 @@ static mkey axle_sig(const axle *A, uint64_t salt)
  *   nosym   — 禁用 S 对称叶
  *   norpred — 禁用 R 的本地预判（每节点盲 probe R 行）
  *   noh     — 禁用 H 毂盖叶
- *   fam10/fam3 — 族表截断为前 10 / 前 3 形态
  *   depth12 — 细分深度上限放宽到 12（默认 9）
  * 未列出的项保持默认全开。用于控制变量验证各模块贡献。 ── */
 static int ab_no_sym, ab_no_rpred, ab_no_h;
-static int ab_fam_limit = -1;          /* -1 = NFAM */
 static int ab_depth_max = -1;          /* -1 = DEPTH_MAX */
 static void ablation_init(void)
 {
@@ -808,12 +777,9 @@ static void ablation_init(void)
     if (strstr(e, "nosym")) ab_no_sym = 1;
     if (strstr(e, "norpred")) ab_no_rpred = 1;
     if (strstr(e, "noh")) ab_no_h = 1;
-    if (strstr(e, "fam10")) ab_fam_limit = 10;
-    if (strstr(e, "fam3")) ab_fam_limit = 3;
     if (strstr(e, "depth12")) ab_depth_max = 12;
-    fprintf(stderr, "[abl] nosym=%d norpred=%d noh=%d fam<%d depth<%d\n",
+    fprintf(stderr, "[abl] nosym=%d norpred=%d noh=%d depth<%d\n",
             ab_no_sym, ab_no_rpred, ab_no_h,
-            ab_fam_limit < 0 ? NFAM : ab_fam_limit,
             ab_depth_max < 0 ? DEPTH_MAX : ab_depth_max);
 }
 
@@ -875,10 +841,6 @@ static int build_loop(int d, pseq *s)
                     g_probes + 1, g_accepts, g_maxlen, top, F->depth, s->cnt,
                     g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red,
                     g_memo_hit, g_memo_miss);
-            fprintf(stderr, "[fam] ");
-            for (int f = 0; f < NFAM; f++)
-                fprintf(stderr, "%ld/%ld ", fam_acc[f], fam_acc[f] + fam_rej[f]);
-            fprintf(stderr, "\n");
         }
 
         /* 子层失败返回：撤销本层最后的 C 行（[D] 同层链中相邻 C 行之间
@@ -942,26 +904,49 @@ static int build_loop(int d, pseq *s)
         }
         if (accepted) { top--; continue; }
 
-        /* --- H 毂盖叶（形态族逐个试；(H1) 由对抗器裁决；L0 记忆化跳过已拒组合） --- */
-        {
-            int famlim = ab_fam_limit < 0 ? NFAM : ab_fam_limit;
-            while (!ab_no_h && F->h_fam < famlim && !accepted) {
-                hubcap H;
-                int fam = F->h_fam++;
-                if (F->depth < 1) continue;
-                if (!make_hubcap_fam(F->cur.low[0], fam, &H)) continue;
-                mkey k = axle_sig(&F->cur, 0x4831ULL);
-                k.h1 = fnv1a(H.v, sizeof(int) * (size_t)H.ntri, k.h1);
-                k.h2 = fnv1a(H.v, sizeof(int) * (size_t)H.ntri, k.h2 ^ 0x9E3779B97F4A7C15ULL);
-                if (memo_known(k)) { g_memo_hit++; continue; }
-                g_memo_miss++;
-                pline l = { .lvl = F->depth, .kind = K_H };
-                l.ntri = H.ntri;
-                for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
-                int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
-                if (pr == 2) return 1;
-                if (pr == 1) { accepted = 1; fam_acc[fam]++; }
-                else { memo_add(k); fam_rej[fam]++; }
+        /* --- H 毂盖叶（L_d 查询驱动：对每个轮辐查询 L_d(A,i,i) 精确填 v，
+         * (H1) 一次命中；(H2) 预算 Σ≤10(d-6) 不过则该叶不可行 → 细分） --- */
+        if (!ab_no_h && F->depth >= 1) {
+            hubcap H;
+            long sum = 0;
+            bool ld_ok = true;
+            char axfile[512], cmd[1024];
+            snprintf(axfile, sizeof(axfile), "%s/_axq-%d", canddir, F->depth);
+            FILE *AF = fopen(axfile, "w");
+            if (!AF) { fprintf(stderr, "cannot write axle query file\n"); exit(30); }
+            fprintf(AF, "D %d\n", d);
+            for (int i = 1; i <= d; i++)
+                fprintf(AF, "P %d %d %d\n", i, F->cur.low[i], F->cur.upp[i]);
+            fclose(AF);
+            for (int i = 1; i <= d && ld_ok; i++) {
+                snprintf(cmd, sizeof(cmd), "%s --query %s %d %d",
+                         BC_ABS, axfile, i, i);
+                FILE *Q = popen(cmd, "r");
+                if (!Q) { ld_ok = false; break; }
+                char buf[256];
+                int val = -1;
+                while (fgets(buf, sizeof(buf), Q))
+                    if (sscanf(buf, "RV_LD %d", &val) == 1) break;
+                pclose(Q);
+                if (val < 0) { ld_ok = false; break; }
+                H.x[i - 1] = i;
+                H.y[i - 1] = i;
+                H.v[i - 1] = val;
+                sum += val;
+            }
+            if (ld_ok) {
+                H.ntri = d;
+                if (sum <= 10L * (d - 6)) {
+                    pline l = { .lvl = F->depth, .kind = K_H };
+                    l.ntri = H.ntri;
+                    for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
+                    /* v_i = L_d(A,i,i) 与对抗器同源，(H1)(H2) 应必过；
+                     * probe_line 仍执行：前缀确认 + 双验收 */
+                    int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
+                    if (pr == 2) return 1;
+                    if (pr == 1) accepted = 1;
+                }
+                /* 预算超限或意外被拒：此叶不可行 → 落入细分 */
             }
         }
         if (accepted) { top--; continue; }
@@ -1062,12 +1047,8 @@ int main(int argc, char **argv)
         } else {
             printf("NOT_FOUND(策略未完备) d=%d\n", d);
         }
-        printf("[stats] probes=%ld accepts=%ld maxlen=%d | rej H1=%ld H2=%ld S=%ld R=%ld\n"
-               "[fam] ",
+        printf("[stats] probes=%ld accepts=%ld maxlen=%d | rej H1=%ld H2=%ld S=%ld R=%ld\n",
                g_probes, g_accepts, g_maxlen, g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red);
-        for (int f = 0; f < NFAM; f++)
-            printf("%ld/%ld ", fam_acc[f], fam_acc[f] + fam_rej[f]);
-        printf("\n");
     }
     return 0;
 }
