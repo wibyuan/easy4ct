@@ -88,7 +88,7 @@ int Getstring(char str[]);
 void CheckCondition(char *S, tp_axle *A, tp_outlet sym[], int *pnosym, int lev, int lineno, int print);
 void CheckSymmetry(char *S, tp_axle *A, tp_outlet sym[], int nosym, int lineno);
 void CheckHubcap(tp_axle *A, char str[], int lineno, int print);
-void CheckBound(tp_axle *A, tp_posout posout[], int s[], int maxch, int pos, int depth, int lineno, int print);
+int CheckBound(tp_axle *A, tp_posout posout[], int s[], int maxch, int pos, int depth, int lineno, int print);
 int OutletForced(tp_axle *A, tp_outlet *T, int x);
 int OutletPermitted(tp_axle *A, tp_outlet *T, int x);
 int ReflForced(tp_axle *A, tp_outlet *T, int x);
@@ -119,6 +119,13 @@ typedef void (*rv_error_cb)(const char *message, int lineno);
 typedef void (*rv_ok_cb)(const char *fname);
 static rv_error_cb rv_err_cb_ = 0;
 static rv_ok_cb rv_ok_cb_ = 0;
+
+/* outlets table (decoupled API): filled by CheckHubcap(str==NULL),
+ * reused by the L_d query entry */
+static tp_outlet outlet[MAXOUTLETS];
+static int nouts;
+static tp_posout posout[2 * MAXOUTLETS];
+
 void
 rv_set_handlers(rv_error_cb err_cb, rv_ok_cb ok_cb)
 {
@@ -453,9 +460,7 @@ CheckHubcap(tp_axle *A,
    int i, j, a, total, deg;
    int s[2 * MAXOUTLETS + 1];
    FILE *F = NULL;
-   static tp_outlet outlet[MAXOUTLETS], *T;
-   static int nouts;
-   static tp_posout posout[2 * MAXOUTLETS];
+   tp_outlet *T;
 
    if (str == NULL) {
       nouts = ReadOutlets(A, outlet);
@@ -558,7 +563,8 @@ CheckHubcap(tp_axle *A,
 	    s[j] = 0;
 	 }
       s[j] = 99;	/* to indicate end of list */
-      CheckBound(A, posout, s, v[i], 0, 0, lineno, print);
+      if (!CheckBound(A, posout, s, v[i], 0, 0, lineno, print))
+	 Error("Incorrect hubcap upper bound", lineno);
    }	/* i */
    if (print >= PRTPAI) {
       (void) printf("\n");
@@ -569,9 +575,11 @@ CheckHubcap(tp_axle *A,
 
 /*************************************************************************
      CheckBound
-Verifies (H1)
+Verifies (H1).  Returns 1 on success (inequality holds, or reducibility
+applies), 0 when the bound is violated (caller decides how to report).
+The two "Unexpected error" paths keep the original Error() behaviour.
 *************************************************************************/
-void
+int
 CheckBound(tp_axle *A, tp_posout posout[], int s[],
 	   int maxch, int pos, int depth, int lineno, int print)
 {
@@ -613,15 +621,15 @@ CheckBound(tp_axle *A, tp_posout posout[], int s[],
    if (forcedch + allowedch <= maxch) {
       if (print >= PRTPAI)
 	 Indent(depth, "Inequality holds. Case done.\n");
-      return;
+      return (1);
    }
    /* check reducibility */
    if (forcedch > maxch) {
       if (Reduce(A, lineno, print >= PRTALL ? 1 : 0) != 1)
-	 Error("Incorrect hubcap upper bound", lineno);
+	 return (0);	/* decoupled API: caller reports the failure */
       if (print >= PRTPAI && print < PRTALL)
 	 Indent(depth, "Reducible. Case done.\n");
-      return;
+      return (1);
    }
    ALLOC(sprime, 2 * MAXOUTLETS + 1, int);
    ALLOC(AA, 1, tp_axle);
@@ -663,7 +671,12 @@ CheckBound(tp_axle *A, tp_posout posout[], int s[],
 	    Indent(depth, "Starting recursion with ");
 	    (void) printf("%d,%d forced\n", PO->T->number, x);
 	 }
-	 CheckBound(AA, posout, sprime, maxch, pos + 1, depth + 1, lineno, print);
+	 if (!CheckBound(AA, posout, sprime, maxch, pos + 1, depth + 1,
+			 lineno, print)) {
+	    free(sprime);
+	    free(AA);
+	    return (0);
+	 }
       }
       /* rejecting positioned outlet PO */
       if (print >= PRTPAI) {
@@ -677,11 +690,12 @@ CheckBound(tp_axle *A, tp_posout posout[], int s[],
 	    (void) printf("Inequality holds.\n");
 	 free(sprime);
 	 free(AA);
-	 return;
+	 return (1);
       } else if (print >= PRTPAI)
 	 (void) printf("\n");
    }	/* pos */
    Error("Unexpected error 101", lineno);
+   return (0);	/* not reached: Error exits; keeps return-paths explicit */
 }/* CheckBound */
 
 
@@ -1810,9 +1824,131 @@ SubConf(tp_adjmat adjmat, tp_vertices degree, tp_question question,
 
 /* End of file discharge.c */
 
-/* ── 外部入口：语义等于原版 main（ac/av 原样转发）── */
+/* ── L_d 查询入口（API 解耦）：verify_rv --query <axlefile> <x> <y>
+ * axlefile：首行 "D <deg>"；随后每行 "P <pos> <low> <upp>"（pos 1..5d，
+ * 未列出位置取 (5,12)；12 即 INFTY）。stdout 输出一行 "RV_LD <value>"。
+ * 语义：L_d(A,x,y) = min{ v : CheckBound(A,(T,x)[,(T,y)],v) succeeds }，
+ * T 遍历全部出口——对照 [D] 的 L_d 定义与 rv CheckHubcap/CheckBound。
+ * 初始化序列（读 rules、读 unavoidable set）与原版 main 完全一致。 ── */
+static int
+read_axle_file(const char *fname, tp_axle *A)
+{
+   FILE *F = fopen(fname, "r");
+   char line[MAXSTR];
+   int deg;
+
+   if (F == NULL) {
+      fflush(stdout);
+      (void) fprintf(stderr, "Unable to open file %s for reading\n", fname);
+      exit(51);
+   }
+   if (fgets(line, sizeof(line), F) == NULL ||
+       sscanf(line, "D %d", &deg) != 1 || deg < 5 || deg > MAXVAL) {
+      fflush(stdout);
+      (void) fprintf(stderr, "Bad degree line in %s\n", fname);
+      exit(52);
+   }
+   A->low[0] = A->upp[0] = deg;
+   for (int i = 1; i <= 5 * deg; i++) {
+      A->low[i] = 5;
+      A->upp[i] = INFTY;
+   }
+   while (fgets(line, sizeof(line), F) != NULL) {
+      int p, lo, up;
+      if (sscanf(line, "P %d %d %d", &p, &lo, &up) != 3)
+	 continue;	/* skip blank or unknown lines */
+      if (p < 1 || p > 5 * deg || lo < 5 || up < lo || up > 12) {
+	 fflush(stdout);
+	 (void) fprintf(stderr, "Bad position line in %s\n", fname);
+	 exit(53);
+      }
+      A->low[p] = lo;
+      A->upp[p] = up;	/* 12 encodes infinity (INFTY), same as [D] */
+   }
+   (void) fclose(F);
+   return (deg);
+}
+
+static int
+rv_query_main(int ac, char *av[])
+{
+   tp_axle A;
+   tp_axle *triv;
+   tp_posout posout[2 * MAXOUTLETS];
+   int s[2 * MAXOUTLETS + 1];
+   int deg, x, y, i, j, lo, hi;
+
+   if (ac < 3) {
+      (void) fprintf(stderr,
+         "usage: verify_rv --query <axlefile> <x> <y>\n");
+      return (2);
+   }
+   deg = read_axle_file(av[0], &A);
+   if (getenv("GEN_DBG")) fprintf(stderr, "[q0] axle read deg=%d\n", deg);
+   x = atoi(av[1]);
+   y = atoi(av[2]);
+   if (x < 1 || x > deg || y < 1 || y > deg) {
+      (void) fprintf(stderr, "spoke index out of range 1..%d\n", deg);
+      return (2);
+   }
+
+   /* initialization sequence identical to rv_main */
+   if (getenv("GEN_DBG")) fprintf(stderr, "[q0.5] before malloc\n");
+   triv = (tp_axle *) malloc((MAXLEV + 1) * sizeof(tp_axle));
+   if (getenv("GEN_DBG")) fprintf(stderr, "[q0.6] after malloc\n");
+   if (triv == NULL) {
+      fflush(stdout);
+      (void) fprintf(stderr, "By far not enough memory\n");
+      exit(26);
+   }
+   triv->low[0] = triv->upp[0] = deg;
+   if (getenv("GEN_DBG")) fprintf(stderr, "[q1] triv ready\n");
+   for (i = 1; i <= 5 * deg; i++) {
+      triv->low[i] = 5;
+      triv->upp[i] = INFTY;
+   }
+   CheckHubcap(triv, NULL, 0, 0);	/* read rules, compute outlets */
+   if (getenv("GEN_DBG")) fprintf(stderr, "[q] outlets loaded\n");
+   Reduce(NULL, 0, 0);			/* read unavoidable set */
+   if (getenv("GEN_DBG")) fprintf(stderr, "[q] conf loaded\n");
+
+   /* positioned outlet list, exactly as CheckHubcap builds it */
+   for (j = 0; j < nouts; j++) {
+      posout[j].T = &outlet[j];
+      posout[j].x = x;
+      s[j] = 0;
+   }
+   if (x != y)
+      for (; j < 2 * nouts; j++) {
+	 posout[j].T = &outlet[j - nouts];
+	 posout[j].x = y;
+	 s[j] = 0;
+      }
+   s[j] = 99;
+
+   /* binary search the minimal v that satisfies (H1)'s bound check */
+   lo = 0;
+   hi = 4 * nouts + 4;
+   while (lo < hi) {
+      int mid = (lo + hi) / 2;
+      int ok = CheckBound(&A, posout, s, mid, 0, 0, 0, 0);
+      int k;
+      for (k = 0; s[k] != 99; k++)	/* CheckBound mutates s: reset to 0 */
+	 s[k] = 0;
+      if (ok)
+	 hi = mid;
+      else
+	 lo = mid + 1;
+   }
+   (void) printf("RV_LD %d\n", lo);
+   return (0);
+}
+
+/* ── 外部壳：--query 分发到查询入口，其余走原版 main 语义 ── */
 int
 main(int ac, char *av[])
 {
+   if (ac >= 2 && strcmp(av[1], "--query") == 0)
+      return (rv_query_main(ac - 2, av + 2));
    return rv_main(ac, av);
 }
