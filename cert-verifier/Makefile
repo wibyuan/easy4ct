@@ -2,7 +2,7 @@
 # 用法: make            # 构建 verify_rv（CLI 驱动，行为与原版 discharge 相同）
 #       make check      # 对 present7-11 跑黑盒回归（须在 rsst/code 下执行）
 CC      ?= gcc
-STD     := -std=gnu90     # 与原版一致的语法级别；逻辑逐字未迁移
+STD := -std=c17     # 现代 C；逻辑语义与原版一致（源码已从 K&R 原型化，见 commit 说明）
 CFLAGS  := $(STD) -O2
 
 .PHONY: all check clean
