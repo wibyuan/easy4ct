@@ -78,3 +78,14 @@ easy4ct：基于启发式搜索的四色定理多样性证书开源生成器—�
 
 - WSL（Linux）+ Windows 并存；Windows 侧有 PowerShell + Word/Excel COM（`/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe`），用于转换 `.doc/.xls` 等 Office 文件。
 - Linux 侧 LibreOffice 无中文字体，转换中文 Office 文件请走 Windows COM 路线。
+
+## 工具使用禁令（dirty hack 禁止，2026-08-23 用户明令）
+
+以下行为定性为 **dirty hack，一律禁止**，无需请示、不得"绕一次"：
+
+1. **禁止绕过 OS 包管理策略**：任何形式的 `--break-system-packages`、`--target`、`--user` 规避，或其它绕开 PEP 668（externally-managed-environment）安装 pip 包的行为。系统阻拦即停止，向用户报告，不要换参数再闯。
+2. **禁止未经用户批准安装/下载第三方工具、包、二进制**（含 pip、apt、npm、conda、github clone 等一切途径）。需要新工具时先报告需求与方案，由用户决定（可能是用户代装、或改用系统既有工具）。
+3. **Python 环境隔离**：确需新环境，必须走官方隔离途径（如 apt 安装 `python3-venv` 后创建 venv；stale 的 `python -m venv` 无包、`pip --target` 等均不是隔离，是绕过），且需先经用户同意。
+4. **优先官方工具链**：任务所需转换/渲染优先使用系统已有官方工具（LibreOffice/soffice、gcc 等）；禁止用"自装库 + 脚本"重构官方工具能完成的工序。
+5. **临时文件纪律**：临时工作文件只放 `/tmp/opencode/`，任务结束或确认无用后立即清理；`--quiet` 静默安装、中途 aborted 的安装均须核查残留并清除。
+6. **失败即停**：被用户中止、或任何一步出现"绕不过去"的权限/策略障碍，立即停止并如实上报，禁止寻找其它绕过路径。
