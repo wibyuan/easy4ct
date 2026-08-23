@@ -734,6 +734,32 @@ static long g_probes, g_accepts;       /* 进度观测 */
 static int g_maxlen;
 static long g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red;   /* 拒因分类 */
 
+/* ── 消融开关（GEN_ABL=逗号分隔项）：
+ *   nosym   — 禁用 S 对称叶
+ *   norpred — 禁用 R 的本地预判（每节点盲 probe R 行）
+ *   noh     — 禁用 H 毂盖叶
+ *   fam10/fam3 — 族表截断为前 10 / 前 3 形态
+ *   depth12 — 细分深度上限放宽到 12（默认 9）
+ * 未列出的项保持默认全开。用于控制变量验证各模块贡献。 ── */
+static int ab_no_sym, ab_no_rpred, ab_no_h;
+static int ab_fam_limit = -1;          /* -1 = NFAM */
+static int ab_depth_max = -1;          /* -1 = DEPTH_MAX */
+static void ablation_init(void)
+{
+    const char *e = getenv("GEN_ABL");
+    if (!e) return;
+    if (strstr(e, "nosym")) ab_no_sym = 1;
+    if (strstr(e, "norpred")) ab_no_rpred = 1;
+    if (strstr(e, "noh")) ab_no_h = 1;
+    if (strstr(e, "fam10")) ab_fam_limit = 10;
+    if (strstr(e, "fam3")) ab_fam_limit = 3;
+    if (strstr(e, "depth12")) ab_depth_max = 12;
+    fprintf(stderr, "[abl] nosym=%d norpred=%d noh=%d fam<%d depth<%d\n",
+            ab_no_sym, ab_no_rpred, ab_no_h,
+            ab_fam_limit < 0 ? NFAM : ab_fam_limit,
+            ab_depth_max < 0 ? DEPTH_MAX : ab_depth_max);
+}
+
 /* 追加一行 → 补占位 Q.E.D. → fight。返回：1=该行被接受（错误落在占位行），
  * 0=该行被拒（撤销由调用者 s->cnt-- 完成），2=完整通过（FOUND）。 */
 static int probe_line(int d, pseq *s, const pline *l,
@@ -801,7 +827,7 @@ static int build_loop(int d, pseq *s)
         }
 
         /* --- S 对称叶 --- */
-        while (!F->s_done && !accepted) {
+        while (!ab_no_sym && !F->s_done && !accepted) {
             int found = 0, hk = 0, he = 0, hl = 0, hm = 0;
             while (!found && F->sym_idx < nsyms) {
                 sym_entry *E = &syms[F->sym_idx];
@@ -831,10 +857,10 @@ static int build_loop(int d, pseq *s)
         }
         if (accepted) { top--; continue; }
 
-        /* --- R 可约叶（本地预判通过才试，省 fight） --- */
+        /* --- R 可约叶（默认：本地预判通过才试，省 fight；norpred 消融：盲 probe） --- */
         if (!F->r_done) {
             F->r_done = 1;
-            if (reducible_walk(&F->cur)) {
+            if (ab_no_rpred || reducible_walk(&F->cur)) {
                 pline l = { .lvl = F->depth, .kind = K_R };
                 int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
                 if (pr == 2) return 1;
@@ -843,24 +869,28 @@ static int build_loop(int d, pseq *s)
         }
         if (accepted) { top--; continue; }
 
-        /* --- H 毂盖叶（自适应形态逐 variant 试；(H1) 由对抗器裁决） --- */
-        while (F->h_fam < NFAM && !accepted) {
-            hubcap H;
-            int fam = F->h_fam++;
-            if (F->depth < 1) continue;
-            if (!make_hubcap_fam(F->cur.low[0], fam, &H)) continue;
-            pline l = { .lvl = F->depth, .kind = K_H };
-            l.ntri = H.ntri;
-            for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
-            int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
-            if (pr == 2) return 1;
-            if (pr == 1) accepted = 1;
+        /* --- H 毂盖叶（形态族逐个试；(H1) 由对抗器裁决） --- */
+        {
+            int famlim = ab_fam_limit < 0 ? NFAM : ab_fam_limit;
+            while (!ab_no_h && F->h_fam < famlim && !accepted) {
+                hubcap H;
+                int fam = F->h_fam++;
+                if (F->depth < 1) continue;
+                if (!make_hubcap_fam(F->cur.low[0], fam, &H)) continue;
+                pline l = { .lvl = F->depth, .kind = K_H };
+                l.ntri = H.ntri;
+                for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
+                int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
+                if (pr == 2) return 1;
+                if (pr == 1) accepted = 1;
+            }
         }
         if (accepted) { top--; continue; }
 
         /* --- 细分（C 行展开子层） --- */
         int n = 0, m = 0;
-        if (F->depth >= DEPTH_MAX ||
+        int dmax_eff = ab_depth_max < 0 ? DEPTH_MAX : ab_depth_max;
+        if (F->depth >= dmax_eff ||
             !pick_next(&F->cur, F->last_n, F->last_t, &n, &m)) {
             s->cnt = F->cnt_mark;          /* 整枝回溯 */
             nsyms = F->sym_mark;
@@ -930,6 +960,7 @@ int main(int argc, char **argv)
     BC_ABS = argv[2];
     ORIG_ABS = argv[3];
     if (argc >= 5) canddir = argv[4];
+    ablation_init();
     if (load_confs("unavoidable.conf") < 0) return 3;
     for (int h = 0; h < nconf; h++)
         make_question(confmat[h], questions[h]);
@@ -952,6 +983,8 @@ int main(int argc, char **argv)
         } else {
             printf("NOT_FOUND(策略未完备) d=%d\n", d);
         }
+        printf("[stats] probes=%ld accepts=%ld maxlen=%d | rej H1=%ld H2=%ld S=%ld R=%ld\n",
+               g_probes, g_accepts, g_maxlen, g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red);
     }
     return 0;
 }
