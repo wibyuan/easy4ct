@@ -144,6 +144,20 @@ int SubConf();
 
 #endif
 
+/* ── 诊断线索钩子（生成器侧）────────────────────────────────────────
+ * 供生成/搜索器安装：Error 触发时、与成功时回调；回调为空时行为
+ * 与原版逐字节一致（默认路径零变化）。 */
+typedef void (*rv_error_cb)(const char *message, int lineno);
+typedef void (*rv_ok_cb)(const char *fname);
+static rv_error_cb rv_err_cb_ = 0;
+static rv_ok_cb rv_ok_cb_ = 0;
+void
+rv_set_handlers(rv_error_cb err_cb, rv_ok_cb ok_cb)
+{
+   rv_err_cb_ = err_cb;
+   rv_ok_cb_ = ok_cb;
+}/* rv_set_handlers */
+
 /**************************************************************************
        main
 Intializes, then reads input lines one by one and takes appropriate action
@@ -285,6 +299,8 @@ char *av[];
    ch = str;
    if (*ch++ != 'Q' || *ch++ != '.' || *ch != 'E')
       Error("`Q.E.D.' expected", lineno);
+   if (rv_ok_cb_ != 0)
+      rv_ok_cb_(fname);
    (void) printf("%s verified.\n", fname);
    fflush(stdout);
    return (0);
@@ -299,6 +315,8 @@ Error(message, lineno)
 char message[];
 int lineno;
 {
+   if (rv_err_cb_ != 0)
+      rv_err_cb_(message, lineno);
    fflush(stdout);
    (void) fprintf(stderr, "%s on line %d\n", message, lineno);
    exit(lineno);
