@@ -22,6 +22,9 @@
 #define RV_INFTY     12                   /* “12” = limited part 的上界 */
 #define RV_MAXOUT    17                   /* 出厂口 pos/low/upp 数组容量（v0..v16） */
 #define RV_MAXQUERY  27                   /* 提问最多顶点数（同 VERTS 减 1） */
+#define RV_MAXOUTLETS 110                 /* 出口表容量（同 MAXOUTLETS） */
+#define RV_MAXSYM     50                  /* 对称条目容量（同 MAXSYM） */
+#define RV_MAXLEV     12                  /* 断言树最大层级 + 1（同 MAXLEV） */
 
 /* ── 轴 axle：A = (l, u)，l,u: {1..5d} → {5..12}，l(0)=u(0)=d ── */
 typedef struct {
@@ -135,11 +138,13 @@ bool rv_question_ok(const rv_axle *A, const rv_question *Q,
                     int image[RV_CARTVERT], rv_diag *d);
 bool rv_check_iso(const rv_confmat *L, const rv_axle *A,
                   const int image[RV_CARTVERT], rv_diag *d);
-bool rv_conf_radius2(const rv_confmat *L, rv_diag *d);
+bool rv_conf_radius_le2(const rv_confmat *L, rv_diag *d);
 
-/* ── 毂盖 ── */
+/* ── 毂盖验证（CheckHubcap + CheckBound 语义）── */
 bool rv_hubcap_ok(const rv_axle *A, const int *x, const int *y, const int *v,
-                  int n, rv_diag *d);
+                  int n, const rv_outlet *const tab[], int ntab,
+                  const rv_question *const questions[], int nquestions,
+                  rv_diag *d, int *out_total);
 
 /* ── 断言树遍历（驱动层读取行，库负责语义）── */
 typedef struct {
@@ -149,5 +154,43 @@ typedef struct {
     const rv_outlet *syms;           /* 对称表（T_0..T_{t-1}） */
     int nsyms;
 } rv_context;
+
+/* ── 构型矩阵装载（ReadConf 语义；文本行数组由驱动层提供）── */
+int rv_conf_parse(rv_confmat *L, const char *const lines[], int nlines, int start,
+                  char *name, size_t name_sz, int *next, rv_diag *d);
+/* 返回: 1=读到一条（*next 指向下一段起点），0=EOF，-1=数据错误 */
+
+/* ── 提问构造（GetQuestion 语义）── */
+void rv_question_build(const rv_confmat *L, rv_question *Q);
+bool rv_conf_radius_le2(const rv_confmat *L, rv_diag *d);
+
+/* ── 骨架出现测试（SubConf + RootedSubConf 语义；image[0]=1 保向/0 反向）── */
+bool rv_subconf(const rv_axle *A, const rv_question *Q, int image[RV_CARTVERT],
+                rv_diag *d);
+
+/* ── 轴可约性（Reduce 语义：骨架栈压低上界直至半可约全覆盖）── */
+bool rv_axle_reducible(const rv_axle *A,
+                       const rv_question *const questions[], int nquestions,
+                       const rv_confmat *const confs[], rv_diag *d);
+
+/* ── 毂盖验证（CheckHubcap + CheckBound 语义）── */
+bool rv_hubcap_ok(const rv_axle *A, const int *x, const int *y, const int *v,
+                  int n, const rv_outlet *const tab[], int ntab,
+                  const rv_question *const questions[], int nquestions,
+                  rv_diag *d, int *out_total);
+
+/* ── 规则加载（ReadOutlets 语义：文本行 → 出口表）── */
+int rv_outlets_load(const rv_axle *skel, const char *const lines[],
+                    int nlines, rv_outlet *out, int maxn, rv_diag *d);
+
+/* ── 断言树验证（(5.1) 语义；文本行数组 → 通过/失败 + 线索）── */
+bool rv_verify_presentation(int deg, const char *const lines[], int nlines,
+                            const rv_outlet *const tab[], int ntab,
+                            const rv_question *const questions[], int nquestions,
+                            rv_diag *d);
+
+/* ── 实用：读取 conf 文件为行数组（驱动层 IO 帮助函数）── */
+int rv_read_lines(const char *path, char **out, int maxn);
+void rv_free_lines(char **lines, int n);
 
 #endif /* RSST_VERIFY_H */
