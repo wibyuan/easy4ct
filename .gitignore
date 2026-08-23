@@ -4,3 +4,10 @@
 /rsst/code/*.et
 /cert-verifier/build/
 *:Zone.Identifier
+
+# cert-verifier / cert-generator 构建产物与生成候选
+/cert-verifier/*.o
+/cert-verifier/verify_rv
+/cert-verifier/build-rv
+/cert-generator/gen
+/cert-generator/out/
