@@ -1,0 +1,24 @@
+# cert-verifier：对抗库（discharge.c 逐字节语义 + 最小 API 解耦入口）
+# 用法: make            # 构建 verify_rv（CLI 驱动，行为与原版 discharge 相同）
+#       make check      # 对 present7-11 跑黑盒回归（须在 rsst/code 下执行）
+CC      ?= gcc
+STD     := -std=gnu90     # 与原版一致的语法级别；逻辑逐字未迁移
+CFLAGS  := $(STD) -O2
+
+.PHONY: all check clean
+
+all: verify_rv
+
+rv_discharge.o: rv_discharge.c
+	$(CC) $(CFLAGS) -c rv_discharge.c -o rv_discharge.o
+
+verify_rv: rv_discharge.o
+	$(CC) -O2 rv_discharge.o -o verify_rv
+
+check: verify_rv
+	for f in present7 present8 present9 present10 present11; do \
+	  (cd ../rsst/code && ../../cert-verifier/verify_rv $$f 2>/dev/null | tail -1); \
+	done
+
+clean:
+	rm -f rv_discharge.o verify_rv
