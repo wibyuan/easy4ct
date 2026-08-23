@@ -936,12 +936,19 @@ bool rv_axle_reducible(const rv_axle *A,
     while (top > 0) {
         rv_axle B;
         rv_axle_copy(&B, &stack[--top]);
+        if (getenv("RV_DEBUG")) {
+            char bb[512];
+            rv_axle_print(&B, bb, sizeof(bb));
+            fprintf(stderr, "[dbg-stack] axle: %s\n", bb);
+        }
         int im[RV_CARTVERT];
         int h;
         rv_diag dq;
         for (h = 0; h < nquestions; h++) {
             if (rv_subconf(&B, questions[h], im, &dq))
                 break;
+            if (getenv("RV_DEBUG") && h == 632)
+                fprintf(stderr, "[dbg-632] miss: %s\n", dq.detail);
         }
         if (getenv("RV_DEBUG") && h == nquestions && nquestions > 0) {
             rv_edgelist el9; rv_get_edgelist(&B, el9);
@@ -1021,6 +1028,11 @@ static bool rv_check_bound(const rv_axle *A, const rv_posout posout[], int s[],
     }
     if (forcedch > maxch) {
         rv_diag dr;
+        if (getenv("RV_DEBUG")) {
+            char bb[512];
+            rv_axle_print(A, bb, sizeof(bb));
+            fprintf(stderr, "[dbg-save] axle: %s\n", bb);
+        }
         if (rv_axle_reducible(A, questions, nquestions, NULL, &dr)) {
             *out_f = forcedch;
             return true;
@@ -1326,11 +1338,18 @@ bool rv_verify_presentation(int deg, const char *const lines[], int nlines,
     rv_axle_init(&axles[0], deg);
     cond[0].n = 0; cond[0].m = 0;
 
-    /* 行 1：Degree d */
+    /* 行 1：Degree d；末行为 Q.E.D.（[D] §5：行号自 2 起，最终 Q.E.D.） */
     if (nlines < 1 || sscanf(lines[0], "Degree%d", &lineno) != 1 || lineno != deg) {
         d->code = RV_ERR_LEVEL;
         snprintf(d->detail, sizeof(d->detail), "first line must be 'Degree %d'", deg);
         return false;
+    }
+    {
+        const char *last = lines[nlines - 1];
+        while (*last == ' ' || *last == '\t')
+            last++;
+        if (last[0] == 'Q' && last[1] == '.' && last[2] == 'E' && last[3] == '.')
+            nlines--;   /* 不纳入树解析（与 main 循环后的 Q.E.D. 检查一致） */
     }
     for (int i = 1; i < nlines; i++) {
         const char *ln = lines[i];
