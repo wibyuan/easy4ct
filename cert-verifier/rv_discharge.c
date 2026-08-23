@@ -110,7 +110,7 @@ void DoFan(int deg, int i, int k, tp_adjmat adjmat);
 void GetEdgelist(tp_axle *A, tp_edgelist edgelist);
 void AddToList(tp_edgelist edgelist, int u, int v, tp_vertices degree);
 int RootedSubConf(int degree[], tp_adjmat adjmat, tp_question question, tp_vertices image, int x, int y, int clockwise);
-int SubConf(tp_adjmat adjmat, tp_vertices degree, tp_edgelist edgelist, tp_vertices image, tp_question question);
+int SubConf(tp_adjmat adjmat, tp_vertices degree, tp_question question, tp_edgelist edgelist, tp_vertices image);
 
 /* ── 诊断线索钩子（生成器侧）────────────────────────────────────────
  * 供生成/搜索器安装：Error 触发时、与成功时回调；回调为空时行为
@@ -1791,8 +1791,8 @@ into image, and sets image[0] to 1 if the isomorphism is orientation-
 preserving, and 0 if it is orientation-reversing.
 ***********************************************************************/
 int
-SubConf(tp_adjmat adjmat, tp_vertices degree, tp_edgelist edgelist,
-	tp_vertices image, tp_question question)
+SubConf(tp_adjmat adjmat, tp_vertices degree, tp_question question,
+	tp_edgelist edgelist, tp_vertices image)
 {
    int i, x, y, *pedge;
 
