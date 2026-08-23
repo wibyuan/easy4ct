@@ -580,19 +580,6 @@ static int OutletForced_local(const axle *A, const outlet *T, int x)
     return T->value;
 }
 
-static int OutletPermitted_local(const axle *A, const outlet *T, int x)
-{
-    int d = A->low[0];
-    x--;
-    for (int i = 0; i < T->nolines; i++) {
-        int p = T->pos[i];
-        p = x + (p - 1) % d < d ? p + x : p + x - d;
-        if (T->low[i] > A->upp[p] || T->upp[i] < A->low[p])
-            return 0;
-    }
-    return T->value;
-}
-
 /* ReflForced：对照 rv（σ 反射映射：q = d-p+1 / 3d-p / 2d） */
 static int ReflForced_local(const axle *A, const outlet *T, int x)
 {
@@ -654,147 +641,42 @@ static bool sym_dispose(const axle *A, int d, int depth, pseq *s)
     return false;
 }
 
-/* CheckBound：对照 rv（递归接受/拒绝定位出口；(H1) 的上界核算）
- * 返回：2=成功（不等式成立/可约旋回），1=硬失败（rv 的 Error：f>v 且不可约，
- *        整个毂盖验证终止），0=该枝失败（可回溯换下一候选）。 */
-static bool CheckBound_local(const axle *A, const posout *posout,
-                             const int s[], int maxch);
+/* （架构决定：毂盖 (H1) 判定（CheckBound 递归核算）由对抗器裁决并回传线索；
+ *  生成器不再复刻该重判逻辑，避免两套同源实现的偏差风险。 ） */
 
-static int CheckBound_aux(const axle *A0, const posout *posout, int *s,
-                          int maxch, int pos, int depth, int lineno)
+
+/* ── 毂盖形态族（自对）：生成器只做"纯算术"层面的 (H2) 预算筛选
+ *（Σv ≤ 10(d-6)），(H1)（L_d(A,x,y) ≤ v）由对抗器裁决。族中包含对
+ * present11 行观察归纳的形态（端点/固定轮辐较小、多数 5），作为候选顺序
+ * 依据；fam 索引由外层逐一尝试。 ---- */
+#define NFAM 10
+static const int fam_v[NFAM][12] = {
+    {4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 0},            /* Σ44 */
+    {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0},            /* Σ33 */
+    {2, 4, 5, 5, 5, 5, 5, 5, 5, 5, 4, 0},            /* Σ50，RSST 第一 H 形态 */
+    {4, 3, 4, 5, 5, 5, 5, 5, 5, 5, 4, 0},            /* Σ50，RSST 第二 H 形态 */
+    {4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 4, 0},            /* Σ49，RSST 第三 H 形态 */
+    {5, 4, 5, 5, 5, 5, 5, 5, 4, 4, 4, 0},            /* Σ50 */
+    {4, 5, 4, 5, 5, 5, 5, 5, 5, 4, 3, 0},            /* Σ45 */
+    {4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 4, 0},            /* Σ48 */
+    {2, 5, 5, 5, 5, 5, 5, 5, 5, 5, 3, 0},            /* Σ50 */
+    {3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 3, 0},            /* Σ50 */
+};
+
+static bool make_hubcap_fam(int d, int fam, hubcap *H)
 {
-    (void) lineno;
-    axle *A = (axle *)A0;
-    int d = A->low[0];
-    int forcedch = 0, allowedch = 0;
-    for (int i = 0; s[i] < 99; i++) {
-        if (s[i] > 0) forcedch += posout[i].T->value;
-        if (s[i]) continue;
-        if (OutletForced_local(A, posout[i].T, posout[i].x)) {
-            s[i] = 1;
-            forcedch += posout[i].T->value;
-        } else if (!OutletPermitted_local(A, posout[i].T, posout[i].x))
-            s[i] = -1;
-        else if (posout[i].T->value > 0)
-            allowedch += posout[i].T->value;
-    }
-    if (getenv("GEN_DBG"))
-        fprintf(stderr, "CB d=%d pos=%d forced=%d allowed=%d maxch=%d\n",
-                d, pos, forcedch, allowedch, maxch);
-    if (forcedch + allowedch <= maxch)
-        return 2;
-    if (forcedch > maxch) {
-        bool rw = reducible_walk(A);
-        if (getenv("GEN_DBG")) {
-            fprintf(stderr, "RW at CB pos=%d -> %s\n", pos, rw ? "TRUE" : "false");
-            fprintf(stderr, "AX: %d:", d);
-            for (int q = 1; q <= 5 * d; q++) {
-                if (A->low[q] == 5 && A->upp[q] == INFTY) continue;
-                fprintf(stderr, " %d:%d", q, A->low[q]);
-                if (A->low[q] != A->upp[q])
-                    fprintf(stderr, A->upp[q] == INFTY ? "+" : "%d", A->upp[q]);
-            }
-            fprintf(stderr, "\n");
-            fprintf(stderr, "E: [5][5]=%d [11][5]=%d [6][5]=%d [11][8]=%d\n",
-                    edgelist[5][5][0], edgelist[11][5][0],
-                    edgelist[6][5][0], edgelist[11][8][0]);
-        }
-        /* rv 第 (4) 步：可约则成功，否则 Error（整个毂盖判定失败） */
-        return rw ? 2 : 1;
-    }
-    /* 逐个尝试可选定位出口：接受则递归，拒绝则更新 allowedch */
-    int i = pos;
-    while (s[i] < 99) {
-        if (s[i] != 0 || posout[i].T->value < 0) { i++; continue; }
-        int x = posout[i].x;
-        axle AA = *A;
-        const outlet *T = posout[i].T;
-        for (int k = 0; k < T->nolines; k++) {
-            int p = T->pos[k];
-            p = x - 1 + (p - 1) % d < d ? p + x - 1 : p + x - 1 - d;
-            if (T->low[k] > AA.low[p]) AA.low[p] = T->low[k];
-            if (T->upp[k] < AA.upp[p]) AA.upp[p] = T->upp[k];
-            if (AA.low[p] > AA.upp[p]) return 0;
-        }
-        bool good = true;
-        for (int j = 0; j < i; j++)
-            if (s[j] == -1 && OutletForced_local(&AA, posout[j].T, posout[j].x)) {
-                good = false;
-                break;
-            }
-        if (good) {
-            int *sp = malloc((2 * MAXOUT + 1) * sizeof(int));
-            memcpy(sp, s, (2 * MAXOUT + 1) * sizeof(int));
-            sp[i] = 1;
-            int ret = CheckBound_aux(&AA, posout, sp, maxch, i + 1, depth + 1, lineno);
-            free(sp);
-            if (ret == 2) return 2;
-            if (ret == 1) return 1;
-        }
-        s[i] = -1;
-        allowedch -= T->value;
-        if (allowedch + forcedch <= maxch)
-            return 2;
-        i++;
-    }
-    return 0;
-}
-
-static bool CheckBound_local(const axle *A, const posout *posout,
-                             const int s[], int maxch)
-{
-    int *sp = malloc((2 * MAXOUT + 1) * sizeof(int));
-    memcpy(sp, s, (2 * MAXOUT + 1) * sizeof(int));
-    int ret = CheckBound_aux(A, posout, sp, maxch, 0, 0, 0);
-    free(sp);
-    if (getenv("GEN_DBG"))
-        fprintf(stderr, "CBL -> %d\n", ret);
-    return ret == 2;
-}
-
-
-/* ── 毂盖构造器（确定性）：自对族内对每个轮辐 i 二分最小 v_i 使
- * L_d(A,i,i) ≤ v_i（[D] L_d 定义 + rv CheckBound 语义），随后核验 (H2)
- * 预算 10(6-d)+floor(Σv/2)≤0。逐成员断言独立 ⟹ 构造成立既必要且充分
- * （自对族意义下）。替换盲枚举形态。 */
-static bool hubcap_min(const axle *A, int d, hubcap *H)
-{
+    if (fam < 0 || fam >= NFAM) return false;
     long sum = 0;
     for (int i = 1; i <= d; i++) {
-        int lo = 1, hi = 20, ans = -1;
-        for (int it = 0; it < 4 && lo <= hi; it++) {   /* 粗二分（节省成本，余差交对抗反馈） */
-            int mid = (lo + hi) / 2;
-            posout po[2 * MAXOUT + 2];
-            int s[2 * MAXOUT + 1];
-            for (int j = 0; j < nouts; j++) {
-                po[j].T = &outlets[j];
-                po[j].x = i;
-                s[j] = 0;
-            }
-            s[nouts] = 99;
-            if (CheckBound_local(A, po, s, mid)) { ans = mid; hi = mid - 1; }
-            else lo = mid + 1;
-        }
-        if (ans < 0) {
-            if (getenv("GEN_DBG")) {
-                posout po[2 * MAXOUT + 2];
-                int s[2 * MAXOUT + 1];
-                for (int j = 0; j < nouts; j++) { po[j].T = &outlets[j]; po[j].x = i; s[j] = 0; }
-                s[nouts] = 99;
-                fprintf(stderr, "HCmin fail i=%d v20=%s\n", i,
-                        CheckBound_local(A, po, s, 20) ? "PASS" : "FAIL");
-            }
-            return false;          /* 该轮辐自对毂盖界不存在 */
-        }
+        int v = fam_v[fam][i - 1];
+        if (v <= 0) return false;
         H->x[i - 1] = i;
         H->y[i - 1] = i;
-        H->v[i - 1] = ans;
-        sum += ans;
+        H->v[i - 1] = v;
+        sum += v;
     }
     H->ntri = d;
-    if (getenv("GEN_DBG"))
-        fprintf(stderr, "HCmin sum=%ld (budget=%d)\n", sum, 10 * (d - 6));
-    return sum <= 10L * (d - 6);            /* (H2)：Σv ≤ 10(d-6) */
+    return sum <= 10L * (d - 6);            /* 纯算术 (H2) 预算 */
 }
 
 /* ── 对抗：fork+exec verify_rv（逐字节壳）与原版 discharge，双验收 ── */
@@ -837,7 +719,7 @@ static int fight(const char *cand, char *out, size_t n)
  * 语义：本函数处理"同一层的断言序列"——条件行（C）依次细分，每列 C 行
  * 引出子断言树（depth+1 递归），最后在同一层以处置行（R/S/H）收尾。
  * 对应 [D] 呈现定义：λ1..λn 为条件行、λn+1 为同层处置行。 ── */
-static int search(axle *A, int depth, pseq *s, int *attempts)
+static int search(axle *A, int depth, pseq *s, int *attempts, int fam)
 {
     int sym_base;
     if (*attempts <= 0) return 0;
@@ -853,11 +735,11 @@ static int search(axle *A, int depth, pseq *s, int *attempts)
     if (sym_dispose(A, A->low[0], depth, s)) {
         return 1;
     }
-    /* 处置候选 3：毂盖（确定性构造器 hubcap_min：逐轮辐二分最小界 +(H2) 校验；
+    /* 处置候选 3：毂盖（形态族 fam，纯算术 (H2) 预算筛选；(H1) 由对抗器裁决。
      * 只在细分过程中尝试（RSST 树的毂盖叶位于细分枝上）） */
     if (depth >= 1) {
         hubcap H;
-        if (hubcap_min(A, A->low[0], &H)) {
+        if (make_hubcap_fam(A->low[0], fam, &H)) {
             pline l = { .lvl = depth, .kind = K_H };
             l.ntri = H.ntri;
             for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
@@ -906,10 +788,10 @@ static int search(axle *A, int depth, pseq *s, int *attempts)
     axle AN = apply_neg(A, n, m);
     pline l = { .lvl = depth, .kind = K_C, .n = n, .m = m };
     seq_add(s, l);
-    if (!search(&AP, depth + 1, s, attempts))
+    if (!search(&AP, depth + 1, s, attempts, fam))
         goto out;
     *A = AN;
-    if (search(A, depth, s, attempts))
+    if (search(A, depth, s, attempts, fam))
         return 1;
 out:
     nsyms = sym_base;
@@ -955,21 +837,29 @@ int main(int argc, char **argv)
     char cand[512], hint[1024];
     for (int k = 0; k < nd; k++) {
         int d = ds[k];
-        axle A;
-        axle_init(&A, d);
+        axle A0;
+        axle_init(&A0, d);
         load_outlets(d);
-        pseq s = {0};
-        int attempts = 200000;
         bool found = false;
-        if (search(&A, 0, &s, &attempts)) {
-            snprintf(cand, sizeof(cand), "%s/pgen-%d", canddir, d);
+        /* 毂盖形态族外层枚举：每族生成整树 → 对抗器裁决（(H1) 全权交对抗） */
+        for (int fam = 0; fam < NFAM && !found; fam++) {
+            axle A = A0;
+            pseq s = {0};
+            int attempts = 200000;
+            nsyms = 0;                       /* 全局搜索状态按族重置（模拟单进程单次运行） */
+            memset(cond_n, 0, sizeof(cond_n));
+            memset(cond_m, 0, sizeof(cond_m));
+            if (!search(&A, 0, &s, &attempts, fam))
+                continue;                       /* 该族下树不成（预算过滤等） */
+            snprintf(cand, sizeof(cand), "%s/pgen-%d-f%d", canddir, d, fam);
             /* 对抗反馈闭环：被拒时按错误行号定位毂盖行、逐轮提升 v
              * （(H2) 预算由对抗器拦截提示其他失败），直至双验收通过或本轮放弃。 */
             for (int round = 0; round < 6 && !found; round++) {
                 write_present(cand, d, &s);
                 int rc = fight(cand, hint, sizeof(hint));
                 if (rc == 0) {
-                    printf("FOUND d=%d -> %s（双验收通过，round %d）\n", d, cand, round);
+                    printf("FOUND d=%d fam=%d -> %s（双验收通过，round %d）\n",
+                           d, fam, cand, round);
                     found = true;
                     break;
                 }
@@ -984,8 +874,8 @@ int main(int argc, char **argv)
                     bumped = true;
                 }
                 if (!bumped) {
-                    printf("candidate d=%d rejected, no H-line to bump (hint: %s)\n",
-                           d, strstr(hint, "line") ? strstr(hint, "line") : hint);
+                    printf("fam=%d rejected, no H-line to bump (hint: %s)\n",
+                           fam, strstr(hint, "line") ? strstr(hint, "line") : hint);
                     break;
                 }
             }
