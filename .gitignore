@@ -2,4 +2,5 @@
 /rsst/code/reduce
 /rsst/code/discharge
 /rsst/code/*.et
+/cert-verifier/build/
 *:Zone.Identifier
