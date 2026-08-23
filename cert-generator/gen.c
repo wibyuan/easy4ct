@@ -635,26 +635,15 @@ static int cond_n[DEPTH_MAX + 2], cond_m[DEPTH_MAX + 2];
 
 
 /* ── 毂盖形态族（自对，纯算术 (H2) 预算筛选；(H1) 由对抗器裁决）。
- * 族表含 RSST present11 行观察归纳的三形态与预算顶格的轮转分配。
- * 实测：固定族表接受率显著优于"按约束强度自适应"（后者已废弃）。 ---- */
-#define NFAM 16
+ * 族表经消融实验裁剪：初版 16 形态中 12 个零命中（probe 全废），
+ * 仅保留实测有命中的 4 形态——全部为"端点小值 + 中部大值"谱系
+ * （含 RSST 两形态与搜索自发现的两个形态）。 ---- */
+#define NFAM 4
 static const int fam_v[NFAM][12] = {
-    {4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 0},            /* Σ44 */
-    {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0},            /* Σ33 */
-    {2, 4, 5, 5, 5, 5, 5, 5, 5, 5, 4, 0},            /* Σ50，RSST 第一 H 形态 */
-    {4, 3, 4, 5, 5, 5, 5, 5, 5, 5, 4, 0},            /* Σ50，RSST 第二 H 形态 */
-    {4, 4, 4, 4, 4, 5, 5, 5, 5, 5, 4, 0},            /* Σ49，RSST 第三 H 形态 */
-    {5, 4, 5, 5, 5, 5, 5, 5, 4, 4, 4, 0},            /* Σ50 */
-    {4, 5, 4, 5, 5, 5, 5, 5, 5, 4, 3, 0},            /* Σ45 */
-    {4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 4, 0},            /* Σ48 */
-    {2, 5, 5, 5, 5, 5, 5, 5, 5, 5, 3, 0},            /* Σ50 */
-    {3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 3, 0},            /* Σ50 */
-    {4, 4, 5, 5, 5, 5, 5, 5, 5, 4, 4, 0},            /* Σ50 */
-    {5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 0},            /* Σ47 */
-    {4, 4, 4, 4, 5, 5, 5, 5, 5, 4, 4, 0},            /* Σ49 */
-    {3, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 0},            /* Σ49 */
-    {4, 4, 4, 5, 5, 5, 5, 5, 4, 4, 4, 0},            /* Σ49 */
-    {5, 4, 4, 5, 5, 5, 5, 5, 5, 4, 4, 0},            /* Σ50 */
+    {2, 4, 5, 5, 5, 5, 5, 5, 5, 5, 4, 0},            /* Σ50，RSST 第一 H 形态，命中率22% */
+    {4, 3, 4, 5, 5, 5, 5, 5, 5, 5, 4, 0},            /* Σ50，RSST 第二 H 形态，命中率 3% */
+    {3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 3, 0},            /* Σ50，自发现形态，命中率29% */
+    {5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 0},            /* Σ47，自发现形态，命中率33% */
 };
 
 static bool make_hubcap_fam(int d, int fam, hubcap *H)
@@ -733,6 +722,74 @@ static const char *canddir = "out";
 static long g_probes, g_accepts;       /* 进度观测 */
 static int g_maxlen;
 static long g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red;   /* 拒因分类 */
+static long fam_acc[NFAM], fam_rej[NFAM];               /* per-fam 命中分布 */
+
+/* ── L0 记忆化：叶裁决缓存（轴状态+候选 → 拒绝）。
+ * 对抗器裁决是状态的确定函数（H: f(A,v)；S: g(A,T,k,ε)），DFS 回溯中
+ * 相同状态重复出现时直接跳过已拒候选。128 位双哈希键防误跳。
+ * 只缓存拒绝（接受即全局 FOUND 终止，无需缓存）。 ── */
+#include <stdint.h>
+typedef struct { uint64_t h1, h2; } mkey;
+static mkey *mtab;
+static size_t mcap, mcount;
+static long g_memo_hit, g_memo_miss;
+
+static uint64_t fnv1a(const void *data, size_t n, uint64_t h)
+{
+    const unsigned char *p = data;
+    for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 1099511628211ULL; }
+    return h;
+}
+
+static void memo_grow(void)
+{
+    size_t ncap = mcap ? mcap * 2 : (1u << 20);
+    mkey *nt = calloc(ncap, sizeof(mkey));
+    if (!nt) { fprintf(stderr, "memo alloc fail\n"); exit(30); }
+    for (size_t i = 0; i < mcap; i++) {
+        if (mtab[i].h1 == 0 && mtab[i].h2 == 0) continue;
+        size_t j = (size_t)(mtab[i].h1 >> 32) & (ncap - 1);
+        while (nt[j].h1 || nt[j].h2) j = (j + 1) & (ncap - 1);
+        nt[j] = mtab[i];
+    }
+    free(mtab);
+    mtab = nt; mcap = ncap;
+}
+
+/* 返回 1 = 已知拒绝（跳过）；0 = 未见（调用者 probe 后调 memo_add） */
+static int memo_known(const mkey k)
+{
+    if (!mtab) return 0;
+    size_t j = (size_t)(k.h1 >> 32) & (mcap - 1);
+    while (mtab[j].h1 || mtab[j].h2) {
+        if (mtab[j].h1 == k.h1 && mtab[j].h2 == k.h2) return 1;
+        j = (j + 1) & (mcap - 1);
+    }
+    return 0;
+}
+
+static void memo_add(const mkey k)
+{
+    if (k.h1 == 0 && k.h2 == 0) return;
+    if (mcap == 0 || mcount * 10 >= mcap * 7) memo_grow();
+    size_t j = (size_t)(k.h1 >> 32) & (mcap - 1);
+    while (mtab[j].h1 || mtab[j].h2) {
+        if (mtab[j].h1 == k.h1 && mtab[j].h2 == k.h2) return;
+        j = (j + 1) & (mcap - 1);
+    }
+    mtab[j] = k;
+    mcount++;
+}
+
+/* 轴签名哈希基：low[0..5d] 与 upp[0..5d] */
+static mkey axle_sig(const axle *A, uint64_t salt)
+{
+    int d = A->low[0];
+    mkey k;
+    k.h1 = fnv1a(A->low, sizeof(int) * (size_t)(5 * d + 1), salt);
+    k.h2 = fnv1a(A->upp, sizeof(int) * (size_t)(5 * d + 1), ~salt);
+    return k;
+}
 
 /* ── 消融开关（GEN_ABL=逗号分隔项）：
  *   nosym   — 禁用 S 对称叶
@@ -813,10 +870,16 @@ static int build_loop(int d, pseq *s)
     while (top >= 0) {
         frame *F = &stk2[top];
         int accepted = 0;
-        if (g_probes / 500 != (g_probes + 1) / 500)
-            fprintf(stderr, "[prog] probes=%ld accepts=%ld maxlen=%d top=%d depth=%d len=%d | rej H1=%ld H2=%ld S=%ld R=%ld\n",
+        if (g_probes / 500 != (g_probes + 1) / 500) {
+            fprintf(stderr, "[prog] probes=%ld accepts=%ld maxlen=%d top=%d depth=%d len=%d | rej H1=%ld H2=%ld S=%ld R=%ld | memo hit=%ld miss=%ld\n",
                     g_probes + 1, g_accepts, g_maxlen, top, F->depth, s->cnt,
-                    g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red);
+                    g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red,
+                    g_memo_hit, g_memo_miss);
+            fprintf(stderr, "[fam] ");
+            for (int f = 0; f < NFAM; f++)
+                fprintf(stderr, "%ld/%ld ", fam_acc[f], fam_acc[f] + fam_rej[f]);
+            fprintf(stderr, "\n");
+        }
 
         /* 子层失败返回：撤销本层最后的 C 行（[D] 同层链中相邻 C 行之间
          * 必须夹一个已成功的子断言，级差恰 1），然后在 ¬c 轴上重走处置。 */
@@ -851,9 +914,19 @@ static int build_loop(int d, pseq *s)
             F->sv_e++;
             pline l = { .lvl = F->depth, .kind = K_S,
                         .sk = hk, .se = he, .sl = hl, .sm = hm };
+            mkey sk = axle_sig(&F->cur, 0x53594DLL);
+            sym_entry *SE = &syms[F->sym_idx];
+            sk.h1 = fnv1a(SE->T.pos, sizeof(int) * (size_t)SE->T.nolines, sk.h1);
+            sk.h1 = fnv1a(SE->T.low, sizeof(int) * (size_t)SE->T.nolines, sk.h1);
+            sk.h1 = fnv1a(SE->T.upp, sizeof(int) * (size_t)SE->T.nolines, sk.h1);
+            sk.h2 = fnv1a(&hk, sizeof(int), sk.h2);
+            sk.h2 = fnv1a(&he, sizeof(int), sk.h2);
+            if (memo_known(sk)) { g_memo_hit++; continue; }
+            g_memo_miss++;
             int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
             if (pr == 2) return 1;
             if (pr == 1) accepted = 1;
+            else memo_add(sk);           /* 记录拒绝 */
         }
         if (accepted) { top--; continue; }
 
@@ -869,7 +942,7 @@ static int build_loop(int d, pseq *s)
         }
         if (accepted) { top--; continue; }
 
-        /* --- H 毂盖叶（形态族逐个试；(H1) 由对抗器裁决） --- */
+        /* --- H 毂盖叶（形态族逐个试；(H1) 由对抗器裁决；L0 记忆化跳过已拒组合） --- */
         {
             int famlim = ab_fam_limit < 0 ? NFAM : ab_fam_limit;
             while (!ab_no_h && F->h_fam < famlim && !accepted) {
@@ -877,12 +950,18 @@ static int build_loop(int d, pseq *s)
                 int fam = F->h_fam++;
                 if (F->depth < 1) continue;
                 if (!make_hubcap_fam(F->cur.low[0], fam, &H)) continue;
+                mkey k = axle_sig(&F->cur, 0x4831ULL);
+                k.h1 = fnv1a(H.v, sizeof(int) * (size_t)H.ntri, k.h1);
+                k.h2 = fnv1a(H.v, sizeof(int) * (size_t)H.ntri, k.h2 ^ 0x9E3779B97F4A7C15ULL);
+                if (memo_known(k)) { g_memo_hit++; continue; }
+                g_memo_miss++;
                 pline l = { .lvl = F->depth, .kind = K_H };
                 l.ntri = H.ntri;
                 for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
                 int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
                 if (pr == 2) return 1;
-                if (pr == 1) accepted = 1;
+                if (pr == 1) { accepted = 1; fam_acc[fam]++; }
+                else { memo_add(k); fam_rej[fam]++; }
             }
         }
         if (accepted) { top--; continue; }
@@ -983,8 +1062,12 @@ int main(int argc, char **argv)
         } else {
             printf("NOT_FOUND(策略未完备) d=%d\n", d);
         }
-        printf("[stats] probes=%ld accepts=%ld maxlen=%d | rej H1=%ld H2=%ld S=%ld R=%ld\n",
+        printf("[stats] probes=%ld accepts=%ld maxlen=%d | rej H1=%ld H2=%ld S=%ld R=%ld\n"
+               "[fam] ",
                g_probes, g_accepts, g_maxlen, g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red);
+        for (int f = 0; f < NFAM; f++)
+            printf("%ld/%ld ", fam_acc[f], fam_acc[f] + fam_rej[f]);
+        printf("\n");
     }
     return 0;
 }
