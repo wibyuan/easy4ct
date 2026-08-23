@@ -27,5 +27,9 @@ test: $(LIB) test_axis.c
 	$(CC) $(CFLAGS) -Isrc test_axis.c $(LIB) -o build/test_axis
 	./build/test_axis
 
+verify: $(LIB) verify_main.c
+	$(CC) $(CFLAGS) -Isrc verify_main.c $(LIB) -o build/verify
+	./build/verify ../rsst/code/present11 --conf ../rsst/code/unavoidable.conf --rules ../rsst/code/rules; true
+
 clean:
 	rm -rf build
