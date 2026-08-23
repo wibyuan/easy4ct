@@ -28,7 +28,7 @@
 
 #define D_MIN 7
 #define D_MAX 11
-#define DEPTH_MAX 8              /* 细分深度上限 */
+#define DEPTH_MAX 12             /* 细分深度上限 */
 #define ADJ_MAX 64               /* 轴数组尺寸（rv CARTVERT=5*MAXVAL+2=62） */
 #define RM 27                    /* 构型矩阵行数（0..26） */
 #define RM_D 13                  /* 矩阵列数（邻接表 0..12） */
@@ -432,22 +432,23 @@ static axle apply_neg(const axle *A, int n, int m)
     return B;
 }
 
-/* 启发式选首要点：先压低轮辐上界（骨架所需），再提下界，再处理帽（rsst 树形） */
+/* 启发式选首要点。策略先验（对 present11 的行分析）：C 行全为下界分支
+ * （m>0，逐步 m=8,7,6…），轮辐按序推进；负 m（上界分支）未被使用。
+ * 轴值域 5..8（9..12 不可细分）。返回 (i, m) 使分支轴 low[i]=m。 */
 static bool pick(const axle *A, int *pn, int *pm)
 {
     int d = A->low[0];
-    for (int i = 1; i <= d; i++) {
-        if (A->low[i] == A->upp[i]) continue;
-        if (A->upp[i] == INFTY && A->low[i] <= 8) { *pn = i; *pm = -8; return true; }
-        if (A->upp[i] <= 8 && A->low[i] + 1 <= A->upp[i]) { *pn = i; *pm = A->low[i] + 1; return true; }
-        if (A->upp[i] == INFTY && A->low[i] == 9) continue;   /* 9..12 不可细分 */
-    }
-    for (int i = 1; i <= d; i++) {          /* 帽 */
-        int n = d + i;
-        if (A->low[n] == A->upp[n]) continue;
-        if (A->upp[n] == INFTY && A->low[n] <= 8) { *pn = n; *pm = -8; return true; }
-        if (A->upp[n] <= 8 && A->low[n] + 1 <= A->upp[n]) { *pn = n; *pm = A->low[n] + 1; return true; }
-    }
+    for (int t = 8; t >= 6; t--)
+        for (int i = 1; i <= d; i++) {
+            int lo = A->low[i], up = A->upp[i];
+            if (lo < t && t <= up) { *pn = i; *pm = t; return true; }
+        }
+    for (int t = 8; t >= 6; t--)
+        for (int i = 1; i <= d; i++) {     /* 帽位置（次选） */
+            int n = d + i;
+            int lo = A->low[n], up = A->upp[n];
+            if (lo < t && t <= up) { *pn = n; *pm = t; return true; }
+        }
     return false;
 }
 
@@ -685,80 +686,37 @@ static bool CheckBound_local(const axle *A, const posout *posout,
     return ret == 2;
 }
 
-/* 毂盖：结构合法 + (H1) 每成员 CheckBound ≤ v_i + (H2) 预算 */
-static bool hubcap_ok(const axle *A, int d, const hubcap *H)
+
+/* ── 毂盖构造器（确定性）：自对族内对每个轮辐 i 二分最小 v_i 使
+ * L_d(A,i,i) ≤ v_i（[D] L_d 定义 + rv CheckBound 语义），随后核验 (H2)
+ * 预算 10(6-d)+floor(Σv/2)≤0。逐成员断言独立 ⟹ 构造成立既必要且充分
+ * （自对族意义下）。替换盲枚举形态。 */
+static bool hubcap_min(const axle *A, int d, hubcap *H)
 {
-    int total = 0;
-    int covered[12], aux[12];
-    for (int i = 1; i <= d; i++) covered[i] = aux[i] = 0;
-    for (int i = 0; i < H->ntri; i++) {
-        int x = H->x[i], y = H->y[i];
-        if (x < 1 || x > d || y < 1 || y > d) return false;
-        if (x == y) {
-            total += 2 * H->v[i];
-            if (covered[x]) return false;
-            covered[x] = -1;
-        } else {
-            total += (aux[x] = H->v[i]);
-            if (covered[x] == -1 || covered[y] == -1) return false;
-            covered[x] = covered[x] == 0 ? y : -1;
-            covered[y] = covered[y] == 0 ? x : -1;
-        }
-    }
+    long sum = 0;
     for (int i = 1; i <= d; i++) {
-        if (covered[i] == 0) return false;
-        if (covered[i] == -1) continue;
-        if (covered[covered[i]] != i) return false;
-        total += aux[i];
-    }
-    if (total > 20 * (d - 6) + 1)
-        return false;
-    posout po[2 * MAXOUT + 2];
-    int s[2 * MAXOUT + 1];
-    for (int i = 0; i < H->ntri; i++) {
-        int j = 0;
-        for (; j < nouts; j++) {
-            po[j].T = &outlets[j];
-            po[j].x = H->x[i];
-            s[j] = 0;
-        }
-        if (H->x[i] != H->y[i])
-            for (; j < 2 * nouts; j++) {
-                po[j].T = &outlets[j - nouts];
-                po[j].x = H->y[i];
+        int lo = 1, hi = 20, ans = -1;
+        for (int it = 0; it < 4 && lo <= hi; it++) {   /* 粗二分（节省成本，余差交对抗反馈） */
+            int mid = (lo + hi) / 2;
+            posout po[2 * MAXOUT + 2];
+            int s[2 * MAXOUT + 1];
+            for (int j = 0; j < nouts; j++) {
+                po[j].T = &outlets[j];
+                po[j].x = i;
                 s[j] = 0;
             }
-        s[j] = 99;
-        bool ok = CheckBound_local(A, po, s, H->v[i]);
-        if (getenv("GEN_DBG"))
-            fprintf(stderr, "HC member (%d,%d,%d): %s\n", H->x[i], H->y[i], H->v[i],
-                    ok ? "PASS" : "FAIL");
-        if (!ok)
-            return false;
-    }
-    return true;
-}
-
-
-static bool make_hubcap(int d, int mode, int off, hubcap *H)
-{
-    if (mode != 0 && mode != 1) return false;
-    if (mode == 0) {
-        int base = (10 * (d - 6)) / d + off;             /* Σv_i = d*base ≤ 10(d-6)（约） */
-        if (base < 1) return false;
-        for (int i = 1; i <= d; i++) { H->x[i - 1] = i; H->y[i - 1] = i; H->v[i - 1] = base; }
-        H->ntri = d;
-    } else {
-        int base = (10 * (d - 6)) / (2 * d) + off;       /* Σv_i = 2d*base */
-        if (base < 1) return false;
-        int n = 0;
-        for (int i = 1; i <= d; i++) {
-            int j = (i == d) ? 1 : i + 1;
-            H->x[n] = i; H->y[n] = j; H->v[n] = base; n++;
+            s[nouts] = 99;
+            if (CheckBound_local(A, po, s, mid)) { ans = mid; hi = mid - 1; }
+            else lo = mid + 1;
         }
-        H->ntri = n;
+        if (ans < 0) return false;          /* 该轮辐自对毂盖界不存在 */
+        H->x[i - 1] = i;
+        H->y[i - 1] = i;
+        H->v[i - 1] = ans;
+        sum += ans;
     }
-    return true;
+    H->ntri = d;
+    return sum <= 10L * (d - 6);            /* (H2)：Σv ≤ 10(d-6) */
 }
 
 /* ── 对抗：fork+exec verify_rv（逐字节壳）与原版 discharge，双验收 ── */
@@ -797,33 +755,34 @@ static int fight(const char *cand, char *out, size_t n)
     return rc;
 }
 
-/* ── 搜索：递归构造断言树（分支定界：R 叶 / 毂盖叶（本地验证）/ 细分）── */
+/* ── 搜索：递归构造断言树（分支定界：R 叶 / 毂盖叶（本地验证）/ 细分）。
+ * 语义：本函数处理"同一层的断言序列"——条件行（C）依次细分，每列 C 行
+ * 引出子断言树（depth+1 递归），最后在同一层以处置行（R/H）收尾。
+ * 对应 [D] 呈现定义：λ1..λn 为条件行、λn+1 为同层处置行。 ── */
 static int search(axle *A, int depth, pseq *s, int *attempts)
 {
     if (*attempts <= 0) return 0;
     (*attempts)--;
-    /* 叶 1：可约（完整栈判据，对应对抗器 R 行） */
+    /* 处置候选 1：可约（完整栈判据，对应对抗器 R 行） */
     if (reducible_walk(A)) {
         pline l = { .lvl = depth, .kind = K_R };
         seq_add(s, l);
         return 1;
     }
-    /* 叶 2：毂盖（枚举变体并本地核验 (H1)(H2)；全不过则回退细分） */
-    {
-        int d = A->low[0];
-        for (int mode = 0; mode < 2; mode++)
-            for (int off = -4; off <= 8; off++) {
-                hubcap H;
-                if (!make_hubcap(d, mode, off, &H)) continue;
-                if (!hubcap_ok(A, d, &H)) continue;
-                pline l = { .lvl = depth, .kind = K_H };
-                l.ntri = H.ntri;
-                for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
-                seq_add(s, l);
-                return 1;
-            }
+    /* 处置候选 2：毂盖（确定性构造器 hubcap_min：逐轮辐二分最小界 +(H2) 校验；
+     * 只在细分过程中尝试（RSST 树的毂盖叶位于细分枝上）） */
+    if (depth >= 1) {
+        hubcap H;
+        if (hubcap_min(A, A->low[0], &H)) {
+            pline l = { .lvl = depth, .kind = K_H };
+            l.ntri = H.ntri;
+            for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
+            seq_add(s, l);
+            return 1;
+        }
     }
-    /* 非叶：细分 */
+    /* 非叶：细分。条件 c 分支成为子断言（depth+1），同层轴变为 A∧¬c 后，
+     * 继续本层的条件-处置序列。 */
     if (depth >= DEPTH_MAX) return 0;
     int n, m;
     if (!pick(A, &n, &m)) return 0;
@@ -831,11 +790,10 @@ static int search(axle *A, int depth, pseq *s, int *attempts)
     axle AN = apply_neg(A, n, m);
     pline l = { .lvl = depth, .kind = K_C, .n = n, .m = m };
     seq_add(s, l);
-    *A = AP;
-    if (search(A, depth + 1, s, attempts)) return 1;
+    if (!search(&AP, depth + 1, s, attempts))
+        return 0;
     *A = AN;
-    if (search(A, depth + 1, s, attempts)) return 1;
-    return 0;
+    return search(A, depth, s, attempts);
 }
 
 /* ── 主流程 ── */
@@ -871,18 +829,35 @@ int main(int argc, char **argv)
         axle_init(&A, d);
         load_outlets(d);
         pseq s = {0};
-        int attempts = 6000;
+        int attempts = 200000;
         bool found = false;
         if (search(&A, 0, &s, &attempts)) {
             snprintf(cand, sizeof(cand), "%s/pgen-%d", canddir, d);
-            write_present(cand, d, &s);
-            int rc = fight(cand, hint, sizeof(hint));
-            if (rc == 0) {
-                printf("FOUND d=%d -> %s（双验收通过）\n", d, cand);
-                found = true;
-            } else {
-                char *lh = strstr(hint, "line");
-                printf("candidate d=%d rejected (hint: %s)\n", d, lh ? lh : hint);
+            /* 对抗反馈闭环：被拒时按错误行号定位毂盖行、逐轮提升 v
+             * （(H2) 预算由对抗器拦截提示其他失败），直至双验收通过或本轮放弃。 */
+            for (int round = 0; round < 6 && !found; round++) {
+                write_present(cand, d, &s);
+                int rc = fight(cand, hint, sizeof(hint));
+                if (rc == 0) {
+                    printf("FOUND d=%d -> %s（双验收通过，round %d）\n", d, cand, round);
+                    found = true;
+                    break;
+                }
+                int N = 0;
+                char *p = strstr(hint, "on line ");
+                if (p) N = atoi(p + 8);
+                int idx = N - 2;               /* 内容行（文件行号从 2 起） */
+                bool bumped = false;
+                if (idx >= 0 && idx < s.cnt && s.ln[idx].kind == K_H) {
+                    for (int j = 0; j < s.ln[idx].ntri; j++)
+                        s.ln[idx].v[j]++;
+                    bumped = true;
+                }
+                if (!bumped) {
+                    printf("candidate d=%d rejected, no H-line to bump (hint: %s)\n",
+                           d, strstr(hint, "line") ? strstr(hint, "line") : hint);
+                    break;
+                }
             }
         }
         if (!found)
