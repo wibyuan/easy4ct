@@ -157,7 +157,7 @@ rv_main(int ac, char *av[])
       (void) fprintf(stderr, "WARNING: The last two generate a lot of output.\n");
       (void) fprintf(stderr, "Input command line arguments: ");
       (void) fflush(stderr);
-      (void) fgets(str, sizeof(str), stdin);
+      (void) (fgets(str, sizeof(str), stdin) == NULL);
       (void) strcpy(fname, "present7");
       (void) sscanf(str, "%s%d%d", fname, &prtline, &printmode);
    } else {
@@ -185,8 +185,8 @@ rv_main(int ac, char *av[])
    if (deg < 5 || deg > MAXVAL)
       Error("Invalid degree", lineno);
    if (print >= PRTBAS)
-      (void) printf("Allocating %d bytes for axles, %d bytes for sym\n",
-	  (MAXLEV + 1) * sizeof(tp_axle), (MAXSYM + 1) * sizeof(tp_outlet));
+      (void) printf("Allocating %ld bytes for axles, %ld bytes for sym\n",
+	  (long)((MAXLEV + 1) * sizeof(tp_axle)), (long)((MAXSYM + 1) * sizeof(tp_outlet)));
    axles = (tp_axle *) malloc((MAXLEV + 1) * sizeof(tp_axle));
    sym = (tp_outlet *) malloc((MAXSYM + 1) * sizeof(tp_outlet));
    if (axles == NULL || sym == NULL) {
@@ -801,12 +801,12 @@ Reduce(tp_axle *A, int lineno, int print)
       redquestions = (tp_question *) malloc(CONFS * sizeof(tp_question));
       if (redquestions == NULL) {
 	 fflush(stdout);
-	 (void) fprintf(stderr, "Insufficient memory. Additional %d KBytes needed\n", (int) CONFS * sizeof(tp_question) / 1024);
+	 (void) fprintf(stderr, "Insufficient memory. Additional %ld KBytes needed\n", (long) (CONFS * sizeof(tp_question) / 1024));
 	 exit(27);
       }
       conf = (tp_confmat *) malloc(CONFS * sizeof(tp_confmat));
       if (conf == NULL) {
-	 (void) printf("Not enough memory to store unavoidable set. Additional %d KBytes needed.\n", (int) CONFS * sizeof(tp_confmat) / 1024);
+	 (void) printf("Not enough memory to store unavoidable set. Additional %ld KBytes needed.\n", (long) (CONFS * sizeof(tp_confmat) / 1024));
 	 (void) printf("Therefore cannot do isomorphism verification.\n");
 	 fflush(stdout);
       }
@@ -1235,7 +1235,7 @@ ReadConf(tp_confmat A, FILE *F, long *C)
 	 return ((long) 1);
       for (t = name; *t == ' ' || *t == '\t'; t++);
    }
-   (void) fgets(S, sizeof(S), F);
+   (void) (fgets(S, sizeof(S), F) == NULL);
    /* No verts, ringsize, no extendable colourings, max cons subset */
    if (sscanf(S, "%ld%ld%ld%ld", &A[0][0], &A[0][1], &A[0][2], &A[0][3]) != 4) {
       (void) printf("Error on line 2 while reading %s\n", name);
@@ -1247,7 +1247,7 @@ ReadConf(tp_confmat A, FILE *F, long *C)
       (void) printf("%s has more than %d vertices\n", name, VERTS - 1);
       exit(17);
    }
-   (void) fgets(S, sizeof(S), F);	/* Contract */
+   (void) (fgets(S, sizeof(S), F) == NULL);	/* Contract */
    i = sscanf(S, "%ld%ld%ld%ld%ld%ld%ld%ld%ld", &A[0][4], &A[0][5], &A[0][6], &A[0][7], &A[0][8], &A[0][9], &A[0][10], &A[0][11], &A[0][12]);
    if (2 * A[0][4] + 1 != i) {
       (void) printf("Error on line 3 while reading %s\n", name);
@@ -1255,7 +1255,7 @@ ReadConf(tp_confmat A, FILE *F, long *C)
    }
    /* Reading adjacency list */
    for (i = 1; i <= n; i++) {
-      (void) fgets(S, sizeof(S), F);
+      (void) (fgets(S, sizeof(S), F) == NULL);
       if (sscanf(S, "%ld%ld", &j, &A[i][0]) != 2 || i != j) {
 	 (void) printf("Error while reading vertex %ld of %s\n", i, name);
 	 exit(14);
@@ -1282,7 +1282,7 @@ ReadConf(tp_confmat A, FILE *F, long *C)
    if (C != NULL)
       C[0] = n;
    for (i = 1; i <= n;) {
-      (void) fgets(S, sizeof(S), F);
+      (void) (fgets(S, sizeof(S), F) == NULL);
       if (C == NULL)
 	 k = sscanf(S, "%ld%ld%ld%ld%ld%ld%ld%ld", &j, &j, &j, &j, &j, &j, &j, &j);
       else
@@ -1293,7 +1293,7 @@ ReadConf(tp_confmat A, FILE *F, long *C)
       }
       i += k;
    }	/* for i */
-   (void) fgets(S, sizeof(S), F);
+   (void) (fgets(S, sizeof(S), F) == NULL);
    for (t = S; *t == ' ' || *t == '\t'; t++);
    if (*t != '\n' && *t != '\0') {
       (void) printf("No blank line following configuration %s\n", name);
