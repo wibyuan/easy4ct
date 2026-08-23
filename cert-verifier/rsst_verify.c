@@ -623,6 +623,8 @@ void rv_question_build(const rv_confmat *L, rv_question *Q)
 {
     int nverts = (int)(*L)[0][0];
     int ring = (int)(*L)[0][1];
+    (*Q)[1].u = nverts;   /* 原版 GetQuestion：Q[1].u=nverts, Q[1].v=ring（供 Reduce 压栈循环） */
+    (*Q)[1].v = ring;
     bool found[RV_MATVERTS];
     for (int v = 0; v <= nverts; v++)
         found[v] = false;
