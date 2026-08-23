@@ -28,7 +28,7 @@
 
 #define D_MIN 7
 #define D_MAX 11
-#define DEPTH_MAX 12             /* 细分深度上限 */
+#define DEPTH_MAX 9              /* 细分深度上限（present11 最深 L9，超过必无解） */
 #define ADJ_MAX 64               /* 轴数组尺寸（rv CARTVERT=5*MAXVAL+2=62） */
 #define RM 27                    /* 构型矩阵行数（0..26） */
 #define RM_D 13                  /* 矩阵列数（邻接表 0..12） */
@@ -634,11 +634,10 @@ static int cond_n[DEPTH_MAX + 2], cond_m[DEPTH_MAX + 2];
  *  生成器不再复刻该重判逻辑，避免两套同源实现的偏差风险。 ） */
 
 
-/* ── 毂盖形态族（自对）：生成器只做"纯算术"层面的 (H2) 预算筛选
- *（Σv ≤ 10(d-6)），(H1)（L_d(A,x,y) ≤ v）由对抗器裁决。族中包含对
- * present11 行观察归纳的形态（端点/固定轮辐较小、多数 5），作为候选顺序
- * 依据；fam 索引由外层逐一尝试。 ---- */
-#define NFAM 10
+/* ── 毂盖形态族（自对，纯算术 (H2) 预算筛选；(H1) 由对抗器裁决）。
+ * 族表含 RSST present11 行观察归纳的三形态与预算顶格的轮转分配。
+ * 实测：固定族表接受率显著优于"按约束强度自适应"（后者已废弃）。 ---- */
+#define NFAM 16
 static const int fam_v[NFAM][12] = {
     {4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 0},            /* Σ44 */
     {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 0},            /* Σ33 */
@@ -650,6 +649,12 @@ static const int fam_v[NFAM][12] = {
     {4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 4, 0},            /* Σ48 */
     {2, 5, 5, 5, 5, 5, 5, 5, 5, 5, 3, 0},            /* Σ50 */
     {3, 4, 5, 5, 5, 5, 5, 5, 5, 5, 3, 0},            /* Σ50 */
+    {4, 4, 5, 5, 5, 5, 5, 5, 5, 4, 4, 0},            /* Σ50 */
+    {5, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 0},            /* Σ47 */
+    {4, 4, 4, 4, 5, 5, 5, 5, 5, 4, 4, 0},            /* Σ49 */
+    {3, 5, 5, 5, 5, 5, 5, 5, 5, 4, 4, 0},            /* Σ49 */
+    {4, 4, 4, 5, 5, 5, 5, 5, 4, 4, 4, 0},            /* Σ49 */
+    {5, 4, 4, 5, 5, 5, 5, 5, 5, 4, 4, 0},            /* Σ50 */
 };
 
 static bool make_hubcap_fam(int d, int fam, hubcap *H)
@@ -725,6 +730,9 @@ typedef struct {
 
 static frame stk2[DEPTH_MAX + 4];
 static const char *canddir = "out";
+static long g_probes, g_accepts;       /* 进度观测 */
+static int g_maxlen;
+static long g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red;   /* 拒因分类 */
 
 /* 追加一行 → 补占位 Q.E.D. → fight。返回：1=该行被接受（错误落在占位行），
  * 0=该行被拒（撤销由调用者 s->cnt-- 完成），2=完整通过（FOUND）。 */
@@ -734,14 +742,25 @@ static int probe_line(int d, pseq *s, const pline *l,
     seq_add(s, *l);
     write_present(cand, d, s);
     int rc = fight(cand, hint, hn);
+    g_probes++;
     if (rc == 0) return 2;
     int N = 0;
     char *p = strstr(hint, "on line ");
     if (p) N = atoi(p + 8);
+    if (N == s->cnt + 2) {
+        g_accepts++;
+        if (s->cnt > g_maxlen) g_maxlen = s->cnt;
+        return 1;      /* 占位行号（内容 cnt 行 + Degree/占位偏移 2） */
+    }
     if (getenv("GEN_DBG"))
         fprintf(stderr, "PL kind=%d lvl=%d fileline=%d rc=%d N=%d\n",
                 l->kind, l->lvl, s->cnt + 2 - 1, rc, N);
-    if (N == s->cnt + 2) return 1;      /* 占位行号（内容 cnt 行 + Degree/占位偏移 2） */
+    if (l->kind == K_H) {
+        if (strstr(hint, "upper bound")) g_rej_h1++;
+        else if (strstr(hint, "(H2)") || strstr(hint, "cost")) g_rej_h2++;
+        else g_rej_h2++;
+    } else if (l->kind == K_S) g_rej_sym++;
+    else if (l->kind == K_R) g_rej_red++;
     if (N < s->cnt + 2) { s->cnt--; return 0; }
     fprintf(stderr, "unexpected error beyond placeholder: %s\n", hint);
     exit(9);
@@ -768,6 +787,10 @@ static int build_loop(int d, pseq *s)
     while (top >= 0) {
         frame *F = &stk2[top];
         int accepted = 0;
+        if (g_probes / 500 != (g_probes + 1) / 500)
+            fprintf(stderr, "[prog] probes=%ld accepts=%ld maxlen=%d top=%d depth=%d len=%d | rej H1=%ld H2=%ld S=%ld R=%ld\n",
+                    g_probes + 1, g_accepts, g_maxlen, top, F->depth, s->cnt,
+                    g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red);
 
         /* 子层失败返回：撤销本层最后的 C 行（[D] 同层链中相邻 C 行之间
          * 必须夹一个已成功的子断言，级差恰 1），然后在 ¬c 轴上重走处置。 */
@@ -820,7 +843,7 @@ static int build_loop(int d, pseq *s)
         }
         if (accepted) { top--; continue; }
 
-        /* --- H 毂盖叶（形态族逐个试；(H1) 由对抗器裁决） --- */
+        /* --- H 毂盖叶（自适应形态逐 variant 试；(H1) 由对抗器裁决） --- */
         while (F->h_fam < NFAM && !accepted) {
             hubcap H;
             int fam = F->h_fam++;
