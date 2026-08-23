@@ -439,21 +439,29 @@ static axle apply_neg(const axle *A, int n, int m)
 
 /* 启发式选首要点。策略先验（对 present11 的行分析）：C 行全为下界分支
  * （m>0，逐步 m=8,7,6…），轮辐按序推进；负 m（上界分支）未被使用。
- * 轴值域 5..8（9..12 不可细分）。返回 (i, m) 使分支轴 low[i]=m。 */
-static bool pick(const axle *A, int *pn, int *pm)
+ * 轴值域 5..8（9..12 不可细分）。返回 (i, m) 使分支轴 low[i]=m。
+ * pick_next：同层链的第 used+1 次细分——全序 (i,t) 上严格大于上次的
+ * 第一个可行组合（保证回溯/链式推进不重不漏）。 */
+static bool pick_next(const axle *A, int last_n, int last_t, int *pn, int *pt)
 {
     int d = A->low[0];
-    for (int t = 8; t >= 6; t--)
-        for (int i = 1; i <= d; i++) {
+    for (int i = 1; i <= d; i++) {
+        int tlo = (i == last_n && last_t) ? last_t + 1 : 6;
+        for (int t = 8; t >= tlo; t--) {
+            if (t > 8 || t < 6) continue;
             int lo = A->low[i], up = A->upp[i];
-            if (lo < t && t <= up) { *pn = i; *pm = t; return true; }
+            if (lo < t && t <= up) { *pn = i; *pt = t; return true; }
         }
-    for (int t = 8; t >= 6; t--)
-        for (int i = 1; i <= d; i++) {     /* 帽位置（次选） */
-            int n = d + i;
+    }
+    for (int i = 1; i <= d; i++) {     /* 帽位置（次选） */
+        int n = d + i;
+        int tlo = (n == last_n && last_t) ? last_t + 1 : 6;
+        for (int t = 8; t >= tlo; t--) {
+            if (t > 8 || t < 6) continue;
             int lo = A->low[n], up = A->upp[n];
-            if (lo < t && t <= up) { *pn = n; *pm = t; return true; }
+            if (lo < t && t <= up) { *pn = n; *pt = t; return true; }
         }
+    }
     return false;
 }
 
@@ -619,27 +627,8 @@ static int cond_n[DEPTH_MAX + 2], cond_m[DEPTH_MAX + 2];
  * 检查用旧值（未赋值层为 0 → good=0，即各层首条 C 行不产生对称源），
  * 检查后赋本行、并把下一层置零（rv 结尾动作）。 */
 
-static bool sym_dispose(const axle *A, int d, int depth, pseq *s)
-{
-    for (int idx = 0; idx < nsyms; idx++) {
-        sym_entry *E = &syms[idx];
-        for (int k = 0; k < d; k++) {
-            if (OutletForced_local(A, &E->T, k + 1) != 0) {
-                pline l = { .lvl = depth, .kind = K_S, .sk = k, .se = 0,
-                            .sl = E->src_level, .sm = E->src_line };
-                seq_add(s, l);
-                return true;
-            }
-            if (ReflForced_local(A, &E->T, k + 1) != 0) {
-                pline l = { .lvl = depth, .kind = K_S, .sk = k, .se = 1,
-                            .sl = E->src_level, .sm = E->src_line };
-                seq_add(s, l);
-                return true;
-            }
-        }
-    }
-    return false;
-}
+/* （sym_dispose 已由 build_loop 内的 S 扫描游标取代——叶级在环需要
+ * 逐候选 probe，而非一次取首命中。） */
 
 /* （架构决定：毂盖 (H1) 判定（CheckBound 递归核算）由对抗器裁决并回传线索；
  *  生成器不再复刻该重判逻辑，避免两套同源实现的偏差风险。 ） */
@@ -715,101 +704,196 @@ static int fight(const char *cand, char *out, size_t n)
     return rc;
 }
 
-/* ── 搜索：递归构造断言树（分支定界：R 叶 / S 对称叶 / 毂盖叶（本地验证）/ 细分）。
- * 语义：本函数处理"同一层的断言序列"——条件行（C）依次细分，每列 C 行
- * 引出子断言树（depth+1 递归），最后在同一层以处置行（R/S/H）收尾。
- * 对应 [D] 呈现定义：λ1..λn 为条件行、λn+1 为同层处置行。 ── */
-static int search(axle *A, int depth, pseq *s, int *attempts, int fam)
+/* ── 叶级对抗在环：前缀渐进构造（事件循环）。
+ * 利用对抗器"逐行处理、首错即停"的特性：每次追加一个处置叶后 fight，
+ * 错误行号 == 占位 Q.E.D. 行号 ⟹ 前缀全部有效（该叶被对抗器接受）；
+ * 错误行号 == 该叶行号 ⟹ 该候选被拒，撤销并换下一候选。
+ * 候选顺序：S（历史对称，本地 OutletForced/ReflForced 作线索排序）
+ * → H（形态族，纯算术 (H2) 筛选）→ R（本地 reducible_walk 预判）
+ * → 细分（C 行展开子层；同层链可多次细分）。
+ * 全部候选穷尽 → 回溯（截断到层标记），父层继续。 ── */
+typedef struct {
+    axle cur;            /* 本层当前同层轴（随 ¬c 链演进） */
+    int depth;
+    int cnt_mark, sym_mark;
+    int sym_idx, sv_k, sv_e;   /* S 扫描游标 */
+    int s_done, r_done, h_fam; /* 处置段游标 */
+    int last_n, last_t;        /* 上次细分位置（pick_next 全序推进） */
+    int sub_failed;            /* 子层刚失败：先撤销本层 C 行再续 */
+    int pre_c_cnt, pre_sym;    /* 本层最后一个 C 行写入前的标记 */
+} frame;
+
+static frame stk2[DEPTH_MAX + 4];
+static const char *canddir = "out";
+
+/* 追加一行 → 补占位 Q.E.D. → fight。返回：1=该行被接受（错误落在占位行），
+ * 0=该行被拒（撤销由调用者 s->cnt-- 完成），2=完整通过（FOUND）。 */
+static int probe_line(int d, pseq *s, const pline *l,
+                      const char *cand, char *hint, size_t hn)
 {
-    int sym_base;
-    if (*attempts <= 0) return 0;
-    (*attempts)--;
-    sym_base = nsyms;
-    /* 处置候选 1：可约（完整栈判据，对应对抗器 R 行） */
-    if (reducible_walk(A)) {
-        pline l = { .lvl = depth, .kind = K_R };
-        seq_add(s, l);
-        return 1;
-    }
-    /* 处置候选 2：对称（历史 fan-free 轴 τ^kσ^ε 强制；对照 rv CheckSymmetry） */
-    if (sym_dispose(A, A->low[0], depth, s)) {
-        return 1;
-    }
-    /* 处置候选 3：毂盖（形态族 fam，纯算术 (H2) 预算筛选；(H1) 由对抗器裁决。
-     * 只在细分过程中尝试（RSST 树的毂盖叶位于细分枝上）） */
-    if (depth >= 1) {
-        hubcap H;
-        if (make_hubcap_fam(A->low[0], fam, &H)) {
-            pline l = { .lvl = depth, .kind = K_H };
+    seq_add(s, *l);
+    write_present(cand, d, s);
+    int rc = fight(cand, hint, hn);
+    if (rc == 0) return 2;
+    int N = 0;
+    char *p = strstr(hint, "on line ");
+    if (p) N = atoi(p + 8);
+    if (getenv("GEN_DBG"))
+        fprintf(stderr, "PL kind=%d lvl=%d fileline=%d rc=%d N=%d\n",
+                l->kind, l->lvl, s->cnt + 2 - 1, rc, N);
+    if (N == s->cnt + 2) return 1;      /* 占位行号（内容 cnt 行 + Degree/占位偏移 2） */
+    if (N < s->cnt + 2) { s->cnt--; return 0; }
+    fprintf(stderr, "unexpected error beyond placeholder: %s\n", hint);
+    exit(9);
+}
+
+static int build_loop(int d, pseq *s)
+{
+    axle root;
+    axle_init(&root, d);
+    nsyms = 0;
+    memset(cond_n, 0, sizeof(cond_n));
+    memset(cond_m, 0, sizeof(cond_m));
+
+    int top = 0;
+    memset(&stk2[0], 0, sizeof(stk2[0]));
+    stk2[0].cur = root;
+    stk2[0].depth = 0;
+    stk2[0].cnt_mark = 0;
+    stk2[0].sym_mark = 0;
+
+    char cand[512], hint[1024];
+    snprintf(cand, sizeof(cand), "%s/pgen-%d", canddir, d);
+
+    while (top >= 0) {
+        frame *F = &stk2[top];
+        int accepted = 0;
+
+        /* 子层失败返回：撤销本层最后的 C 行（[D] 同层链中相邻 C 行之间
+         * 必须夹一个已成功的子断言，级差恰 1），然后在 ¬c 轴上重走处置。 */
+        if (F->sub_failed) {
+            F->sub_failed = 0;
+            s->cnt = F->pre_c_cnt;
+            nsyms = F->pre_sym;
+        }
+
+        /* --- S 对称叶 --- */
+        while (!F->s_done && !accepted) {
+            int found = 0, hk = 0, he = 0, hl = 0, hm = 0;
+            while (!found && F->sym_idx < nsyms) {
+                sym_entry *E = &syms[F->sym_idx];
+                for (; F->sv_k < d && !found; F->sv_k++) {
+                    for (; F->sv_e < 2 && !found; F->sv_e++) {
+                        int okv = F->sv_e
+                            ? ReflForced_local(&F->cur, &E->T, F->sv_k + 1)
+                            : OutletForced_local(&F->cur, &E->T, F->sv_k + 1);
+                        if (okv) {
+                            hk = F->sv_k; he = F->sv_e;
+                            hl = E->src_level; hm = E->src_line;
+                            found = 1;
+                        }
+                    }
+                    if (!found) F->sv_e = 0;
+                }
+                if (!found) { F->sym_idx++; F->sv_k = 0; F->sv_e = 0; }
+            }
+            if (!found) { F->s_done = 1; break; }
+            /* 游标推进越过当前命中 */
+            F->sv_e++;
+            pline l = { .lvl = F->depth, .kind = K_S,
+                        .sk = hk, .se = he, .sl = hl, .sm = hm };
+            int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
+            if (pr == 2) return 1;
+            if (pr == 1) accepted = 1;
+        }
+        if (accepted) { top--; continue; }
+
+        /* --- R 可约叶（本地预判通过才试，省 fight） --- */
+        if (!F->r_done) {
+            F->r_done = 1;
+            if (reducible_walk(&F->cur)) {
+                pline l = { .lvl = F->depth, .kind = K_R };
+                int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
+                if (pr == 2) return 1;
+                if (pr == 1) accepted = 1;
+            }
+        }
+        if (accepted) { top--; continue; }
+
+        /* --- H 毂盖叶（形态族逐个试；(H1) 由对抗器裁决） --- */
+        while (F->h_fam < NFAM && !accepted) {
+            hubcap H;
+            int fam = F->h_fam++;
+            if (F->depth < 1) continue;
+            if (!make_hubcap_fam(F->cur.low[0], fam, &H)) continue;
+            pline l = { .lvl = F->depth, .kind = K_H };
             l.ntri = H.ntri;
             for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
-            seq_add(s, l);
-            return 1;
+            int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
+            if (pr == 2) return 1;
+            if (pr == 1) accepted = 1;
         }
-    }
-    /* 非叶：细分。条件 c 分支成为子断言（depth+1），同层轴变为 A∧¬c 后，
-     * 继续本层的条件-处置序列。 */
-    if (depth >= DEPTH_MAX) goto out;
-    int n, m;
-    if (!pick(A, &n, &m)) goto out;
-    {
-        /* 记录 sym 候选：对照 rv CheckCondition——
-         * good 检查用 cond[0..depth] 旧值（未赋值层为 0 → 坏），检查通过
-         * 才记录（编码=旧条件序列的轴，fan-free），然后赋本行、置零下一层。
-         * 故各层首条 C 行（含根 C 行）不产生对称源（rv 同，present11 亦如此）。 */
-        int d0 = A->low[0];
-        bool good = true;
-        for (int i = 0; i <= depth; i++)
-            if (cond_n[i] <= 0 || cond_n[i] > 2 * d0) { good = false; break; }
-        if (good && nsyms < (int)(sizeof(syms) / sizeof(syms[0]))) {
-            sym_entry *E = &syms[nsyms++];
-            E->src_level = depth;
-            E->src_line = s->cnt + 2;       /* 文件行号：本 C 行即将写入（内容行号+2） */
-            E->T.nolines = depth + 1;
-            E->T.number = 0;
-            E->T.value = 1;
-            for (int i = 0; i <= depth; i++) {
-                E->T.pos[i] = cond_n[i];
-                if (cond_m[i] > 0) {
-                    E->T.low[i] = cond_m[i];
-                    E->T.upp[i] = INFTY;
-                } else {
-                    E->T.low[i] = 5;
-                    E->T.upp[i] = -cond_m[i];
+        if (accepted) { top--; continue; }
+
+        /* --- 细分（C 行展开子层） --- */
+        int n = 0, m = 0;
+        if (F->depth >= DEPTH_MAX ||
+            !pick_next(&F->cur, F->last_n, F->last_t, &n, &m)) {
+            s->cnt = F->cnt_mark;          /* 整枝回溯 */
+            nsyms = F->sym_mark;
+            top--;
+            if (top >= 0) stk2[top].sub_failed = 1;
+            continue;
+        }
+        F->last_n = n; F->last_t = m;
+        F->pre_c_cnt = s->cnt;             /* C 行写入前标记（子层失败时撤销到此处） */
+        F->pre_sym = nsyms;
+        /* sym 候选记录（对照 rv CheckCondition cond 数组语义） */
+        {
+            bool good = true;
+            for (int i = 0; i <= F->depth; i++)
+                if (cond_n[i] <= 0 || cond_n[i] > 2 * d) { good = false; break; }
+            if (good && nsyms < (int)(sizeof(syms) / sizeof(syms[0]))) {
+                sym_entry *E = &syms[nsyms++];
+                E->src_level = F->depth;
+                E->src_line = s->cnt + 2;
+                E->T.nolines = F->depth + 1;
+                E->T.number = 0;
+                E->T.value = 1;
+                for (int i = 0; i <= F->depth; i++) {
+                    E->T.pos[i] = cond_n[i];
+                    if (cond_m[i] > 0) {
+                        E->T.low[i] = cond_m[i];
+                        E->T.upp[i] = INFTY;
+                    } else {
+                        E->T.low[i] = 5;
+                        E->T.upp[i] = -cond_m[i];
+                    }
                 }
             }
         }
-        cond_n[depth] = n;
-        cond_m[depth] = m;
-        cond_n[depth + 1] = 0;
-        cond_m[depth + 1] = 0;
-    }
-    axle AP = apply_c(A, n, m);
-    axle AN = apply_neg(A, n, m);
-    pline l = { .lvl = depth, .kind = K_C, .n = n, .m = m };
-    seq_add(s, l);
-    if (!search(&AP, depth + 1, s, attempts, fam))
-        goto out;
-    *A = AN;
-    if (search(A, depth, s, attempts, fam))
-        return 1;
-out:
-    nsyms = sym_base;
-    if (getenv("GEN_DBG")) {
-        fprintf(stderr, "DEAD depth=%d d=%d AX:", depth, A->low[0]);
-        for (int q = 1; q <= 5 * A->low[0]; q++) {
-            if (A->low[q] == 5 && A->upp[q] == INFTY) continue;
-            fprintf(stderr, " %d:%d", q, A->low[q]);
-            if (A->low[q] != A->upp[q])
-                fprintf(stderr, "%c", A->upp[q] == INFTY ? '+' : '0' + A->upp[q]);
-        }
-        fprintf(stderr, "\n");
+        cond_n[F->depth] = n;
+        cond_m[F->depth] = m;
+        cond_n[F->depth + 1] = 0;
+        cond_m[F->depth + 1] = 0;
+        pline l = { .lvl = F->depth, .kind = K_C, .n = n, .m = m };
+        seq_add(s, l);                      /* C 行不单独 fight（pick 保证兼容） */
+        axle AP = apply_c(&F->cur, n, m);
+        F->cur = apply_neg(&F->cur, n, m);
+        top++;
+        memset(&stk2[top], 0, sizeof(stk2[top]));
+        stk2[top].cur = AP;
+        stk2[top].depth = F->depth + 1;
+        stk2[top].cnt_mark = s->cnt;
+        stk2[top].sym_mark = nsyms;
     }
     return 0;
 }
 
 /* ── 主流程 ── */
-static const char *canddir = "out";
+/* （旧的一次性 search 已由上方 build_loop（叶级对抗在环）取代。） */
+
+/* ── 主流程 ── */
 static int dmin = D_MIN, dmax = D_MAX;
 
 int main(int argc, char **argv)
@@ -835,53 +919,16 @@ int main(int argc, char **argv)
         ds[nd++] = atoi(argv[1]);
 
     char cand[512], hint[1024];
+    (void)hint; (void)cand;
     for (int k = 0; k < nd; k++) {
         int d = ds[k];
-        axle A0;
-        axle_init(&A0, d);
         load_outlets(d);
-        bool found = false;
-        /* 毂盖形态族外层枚举：每族生成整树 → 对抗器裁决（(H1) 全权交对抗） */
-        for (int fam = 0; fam < NFAM && !found; fam++) {
-            axle A = A0;
-            pseq s = {0};
-            int attempts = 200000;
-            nsyms = 0;                       /* 全局搜索状态按族重置（模拟单进程单次运行） */
-            memset(cond_n, 0, sizeof(cond_n));
-            memset(cond_m, 0, sizeof(cond_m));
-            if (!search(&A, 0, &s, &attempts, fam))
-                continue;                       /* 该族下树不成（预算过滤等） */
-            snprintf(cand, sizeof(cand), "%s/pgen-%d-f%d", canddir, d, fam);
-            /* 对抗反馈闭环：被拒时按错误行号定位毂盖行、逐轮提升 v
-             * （(H2) 预算由对抗器拦截提示其他失败），直至双验收通过或本轮放弃。 */
-            for (int round = 0; round < 6 && !found; round++) {
-                write_present(cand, d, &s);
-                int rc = fight(cand, hint, sizeof(hint));
-                if (rc == 0) {
-                    printf("FOUND d=%d fam=%d -> %s（双验收通过，round %d）\n",
-                           d, fam, cand, round);
-                    found = true;
-                    break;
-                }
-                int N = 0;
-                char *p = strstr(hint, "on line ");
-                if (p) N = atoi(p + 8);
-                int idx = N - 2;               /* 内容行（文件行号从 2 起） */
-                bool bumped = false;
-                if (idx >= 0 && idx < s.cnt && s.ln[idx].kind == K_H) {
-                    for (int j = 0; j < s.ln[idx].ntri; j++)
-                        s.ln[idx].v[j]++;
-                    bumped = true;
-                }
-                if (!bumped) {
-                    printf("fam=%d rejected, no H-line to bump (hint: %s)\n",
-                           fam, strstr(hint, "line") ? strstr(hint, "line") : hint);
-                    break;
-                }
-            }
-        }
-        if (!found)
+        if (build_loop(d, &(pseq){0})) {
+            printf("FOUND d=%d -> %s（双验收通过：verify_rv + 原版 discharge）\n",
+                   d, canddir);
+        } else {
             printf("NOT_FOUND(策略未完备) d=%d\n", d);
+        }
     }
     return 0;
 }
