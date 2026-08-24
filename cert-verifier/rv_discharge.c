@@ -1966,6 +1966,87 @@ rv_query_main(int ac, char *av[])
    return (0);
 }
 
+/* ── 批量 L_d 查询入口（API 解耦）：verify_rv --ldbatch <axlefile> <pairs>
+ * pairs 文件每行 "<x> <y>"；stdout 按 input 序每行输出 "RV_LD <value>"。
+ * 初始化（rules/outlets/conf）只做一次，摊薄逐查询进程开销。 ── */
+static int
+rv_ldbatch_main(int ac, char *av[])
+{
+   tp_axle A;
+   tp_axle *triv;
+   tp_posout posout[2 * MAXOUTLETS];
+   int s[2 * MAXOUTLETS + 1];
+   int deg, i, j, lo, hi;
+   FILE *P;
+
+   if (ac < 2) {
+      (void) fprintf(stderr,
+         "usage: verify_rv --ldbatch <axlefile> <pairs>\n");
+      return (2);
+   }
+   deg = read_axle_file(av[0], &A);
+
+   triv = (tp_axle *) malloc((MAXLEV + 1) * sizeof(tp_axle));
+   if (triv == NULL) {
+      fflush(stdout);
+      (void) fprintf(stderr, "By far not enough memory\n");
+      exit(26);
+   }
+   triv->low[0] = triv->upp[0] = deg;
+   for (i = 1; i <= 5 * deg; i++) {
+      triv->low[i] = 5;
+      triv->upp[i] = INFTY;
+   }
+   CheckHubcap(triv, NULL, 0, 0);
+   Reduce(NULL, 0, 0);
+
+   P = fopen(av[1], "r");
+   if (P == NULL) {
+      fflush(stdout);
+      (void) fprintf(stderr, "Unable to open file %s for reading\n", av[1]);
+      exit(51);
+   }
+   char line[MAXSTR];
+   while (fgets(line, sizeof(line), P) != NULL) {
+      int x, y;
+      if (sscanf(line, "%d %d", &x, &y) != 2)
+	 continue;
+      if (x < 1 || x > deg || y < 1 || y > deg) {
+	 (void) printf("RV_LD -1\n");
+	 continue;
+      }
+      for (j = 0; j < nouts; j++) {
+	 posout[j].T = &outlet[j];
+	 posout[j].x = x;
+	 s[j] = 0;
+      }
+      if (x != y)
+	 for (; j < 2 * nouts; j++) {
+	    posout[j].T = &outlet[j - nouts];
+	    posout[j].x = y;
+	    s[j] = 0;
+	 }
+      s[j] = 99;
+
+      lo = 0;
+      hi = 4 * nouts + 4;
+      while (lo < hi) {
+	 int mid = (lo + hi) / 2;
+	 int ok = CheckBound(&A, posout, s, mid, 0, 0, 0, 0);
+	 int k;
+	 for (k = 0; s[k] != 99; k++)
+	    s[k] = 0;
+	 if (ok)
+	    hi = mid;
+	 else
+	    lo = mid + 1;
+      }
+      (void) printf("RV_LD %d\n", lo);
+   }
+   (void) fclose(P);
+   return (0);
+}
+
 /* ── 可约性查询入口（API 解耦）：verify_rv --reducible <axlefile>
  * 语义：Reduce(A) 的权威判定（对照 [D] §6 与 rv Reduce：栈遍历逐轴
  * 半可约检查）。stdout 输出一行 "RV_RED 1"（可约）或 "RV_RED 0"。 ── */
@@ -1996,6 +2077,8 @@ main(int ac, char *av[])
 {
    if (ac >= 2 && strcmp(av[1], "--query") == 0)
       return (rv_query_main(ac - 2, av + 2));
+   if (ac >= 2 && strcmp(av[1], "--ldbatch") == 0)
+      return (rv_ldbatch_main(ac - 2, av + 2));
    if (ac >= 2 && strcmp(av[1], "--reducible") == 0)
       return (rv_reducible_main(ac - 2, av + 2));
    return rv_main(ac, av);

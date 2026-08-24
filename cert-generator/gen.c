@@ -265,21 +265,6 @@ static int write_axle_file(const axle *A, const char *path)
     return 0;
 }
 
-/* 查 L_d(A,x,y)：返回 min{v : CheckBound(v)}，失败（无解）返回 -1 */
-static int query_ld(const axle *A, int x, int y, const char *tmpfile)
-{
-    if (write_axle_file(A, tmpfile) < 0) return -1;
-    char cmd[1024], buf[256];
-    snprintf(cmd, sizeof(cmd), "%s --query %s %d %d", BC_ABS, tmpfile, x, y);
-    FILE *Q = popen(cmd, "r");
-    if (!Q) return -1;
-    int val = -1;
-    while (fgets(buf, sizeof(buf), Q))
-        if (sscanf(buf, "RV_LD %d", &val) == 1) break;
-    pclose(Q);
-    return val;
-}
-
 /* 查可约性（Reduce 权威判定）：返回 1/0/-1（查询失败） */
 static int query_reducible(const axle *A, const char *tmpfile)
 {
@@ -293,6 +278,35 @@ static int query_reducible(const axle *A, const char *tmpfile)
         if (sscanf(buf, "RV_RED %d", &val) == 1) break;
     pclose(Q);
     return val;
+}
+
+/* 查 L_d(A,i,i) for i=1..d 批量版：一次进程答全部轮辐。
+ * v[i] 填入 out[1..d]；返回 0 成功，-1 失败。 */
+static int query_ld_batch(const axle *A, int d, int out[], const char *tmpfile)
+{
+    if (write_axle_file(A, tmpfile) < 0) return -1;
+    char pairfile[640], cmd[1400], buf[256];
+    snprintf(pairfile, sizeof(pairfile), "%s.pairs", tmpfile);
+    FILE *P = fopen(pairfile, "w");
+    if (!P) return -1;
+    for (int i = 1; i <= d; i++)
+        fprintf(P, "%d %d\n", i, i);
+    fclose(P);
+    snprintf(cmd, sizeof(cmd), "%s --ldbatch %s %s", BC_ABS, tmpfile, pairfile);
+    FILE *Q = popen(cmd, "r");
+    if (!Q) return -1;
+    int got = 0;
+    while (got < d && fgets(buf, sizeof(buf), Q)) {
+        int v;
+        if (sscanf(buf, "RV_LD %d", &v) == 1) {
+            out[got + 1] = v;
+            got++;
+        }
+    }
+    pclose(Q);
+    for (int i = 1; i <= d; i++) out[i] = out[i + 1];
+    memmove(&out[1], &out[2], sizeof(int) * (size_t)d); /* shift: out[i+1]->out[i] */
+    return got == d ? 0 : -1;
 }
 
 /* ── 叶级对抗在环：前缀渐进构造（事件循环）。
@@ -556,21 +570,22 @@ static int build_loop(int d, pseq *s)
         }
         if (accepted) { top--; continue; }
 
-        /* --- H 毂盖叶（L_d 查询驱动：对每个轮辐查询 L_d(A,i,i) 精确填 v，
-         * (H1) 与对抗器同源必过；(H2) 预算 Σ≤10(d-6) 不过则该叶不可行 → 细分） --- */
+        /* --- H 毂盖叶（L_d 批量查询驱动：一次进程答全部轮辐，v_i=L_d(A,i,i)
+         * 精确填值，(H1) 与对抗器同源必过；(H2) 预算不过则该叶不可行 → 细分） --- */
         if (!ab_no_h && F->depth >= 1) {
             hubcap H;
             long sum = 0;
-            bool ld_ok = true;
             char axfile[512];
             snprintf(axfile, sizeof(axfile), "%s/_axq-%d", canddir, F->depth);
-            for (int i = 1; i <= d && ld_ok; i++) {
-                int val = query_ld(&F->cur, i, i, axfile);
-                if (val < 0) { ld_ok = false; break; }
-                H.x[i - 1] = i;
-                H.y[i - 1] = i;
-                H.v[i - 1] = val;
-                sum += val;
+            int vals[16];
+            bool ld_ok = query_ld_batch(&F->cur, d, vals, axfile) == 0;
+            if (ld_ok) {
+                for (int i = 1; i <= d; i++) {
+                    H.x[i - 1] = i;
+                    H.y[i - 1] = i;
+                    H.v[i - 1] = vals[i];
+                    sum += vals[i];
+                }
             }
             write_axle_file(&F->cur, "_axlast");   /* 现场留档（最后尝试的轴） */
             if (ld_ok) {
