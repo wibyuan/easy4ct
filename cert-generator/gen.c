@@ -304,8 +304,6 @@ static int query_ld_batch(const axle *A, int d, int out[], const char *tmpfile)
         }
     }
     pclose(Q);
-    for (int i = 1; i <= d; i++) out[i] = out[i + 1];
-    memmove(&out[1], &out[2], sizeof(int) * (size_t)d); /* shift: out[i+1]->out[i] */
     return got == d ? 0 : -1;
 }
 
