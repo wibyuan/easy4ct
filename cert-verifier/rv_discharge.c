@@ -584,11 +584,22 @@ CheckBound(tp_axle *A, tp_posout posout[], int s[],
 	   int maxch, int pos, int depth, int lineno, int print)
 {
    int deg, i, p, x, good, forcedch, allowedch;
+   tp_posout *PO;
    int *sprime;
    tp_axle *AA;
-   tp_posout *PO;
 
    deg = A->low[0];
+
+   if (getenv("RV_DBG")) {
+      fprintf(stderr, "[CB-in] maxch=%d pos=%d depth=%d AX:", maxch, pos, depth);
+      for (int q = 1; q <= 5 * deg; q++) {
+         if (A->low[q] == 5 && A->upp[q] == INFTY) continue;
+         fprintf(stderr, " %d:%d", q, A->low[q]);
+         if (A->low[q] != A->upp[q])
+            fprintf(stderr, "%c", A->upp[q] == INFTY ? '+' : '0' + A->upp[q]);
+      }
+      fprintf(stderr, "\n");
+   }
 
    /* compute forced and permitted rules, allowedch, forcedch, update s */
    forcedch = allowedch = 0;
@@ -1944,11 +1955,37 @@ rv_query_main(int ac, char *av[])
    return (0);
 }
 
-/* ── 外部壳：--query 分发到查询入口，其余走原版 main 语义 ── */
+/* ── 可约性查询入口（API 解耦）：verify_rv --reducible <axlefile>
+ * 语义：Reduce(A) 的权威判定（对照 [D] §6 与 rv Reduce：栈遍历逐轴
+ * 半可约检查）。stdout 输出一行 "RV_RED 1"（可约）或 "RV_RED 0"。 ── */
+static int
+rv_reducible_main(int ac, char *av[])
+{
+   tp_axle A;
+   int deg;
+
+   if (ac < 1) {
+      (void) fprintf(stderr,
+         "usage: verify_rv --reducible <axlefile>\n");
+      return (2);
+   }
+   deg = read_axle_file(av[0], &A);
+   (void) deg;
+   Reduce(NULL, 0, 0);			/* load unavoidable set (init) */
+   if (Reduce(&A, 0, 0) == 1)
+      (void) printf("RV_RED 1\n");
+   else
+      (void) printf("RV_RED 0\n");
+   return (0);
+}
+
+/* ── 外部壳：--query/--reducible 分发到查询入口，其余走原版 main 语义 ── */
 int
 main(int ac, char *av[])
 {
    if (ac >= 2 && strcmp(av[1], "--query") == 0)
       return (rv_query_main(ac - 2, av + 2));
+   if (ac >= 2 && strcmp(av[1], "--reducible") == 0)
+      return (rv_reducible_main(ac - 2, av + 2));
    return rv_main(ac, av);
 }
