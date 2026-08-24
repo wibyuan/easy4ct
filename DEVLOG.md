@@ -457,3 +457,30 @@ present7 verified.  …  present11 verified.
 - maxlen 卡 197 的根因是 DFS 分支顺序下完整闭合路径靠后（非 bug）——方向：分支顺序启发（按轴状态签名学习高产细分形态）、或批量查询后再评估更深的穷举预算；
 - S 叶强制判定仍为本地线索级（与 rv 逐行相同，终判兜底）——彻底权威化优先级低；
 - 批量接口已摊薄 L_d 开销（每叶 11 次 exec → 1 次）；R 查询仍是单次调用，如成瓶颈可比照批量化。
+
+## 2026-08-24（续）：d=11 FOUND——"maxlen 卡 197 非 bug"结论被推翻，三处 bug 修复后首获完整呈现
+
+上节"剩余工作"第 1 条的定性（卡 197 是纯搜索规模问题）**判断错误**。本会话以基线复现起步，抓拒因样本对拍，连环查出三个真 bug、补两项能力后即 FOUND。
+
+### Bug 一：sym 栈生命周期两处偏离 rv
+收缩阈值错用 `depth-1`（rv 语义为 `src_level >= 处置层`、lev 递减前），多删一档致 S 候选丢失与 MAXSYM 泄漏（实测 "Too many symmetries on line 199"）；且仅 S 处置后做收缩、R/H 接受后跳过（rv main 对 S/R/H 一视同仁）。修复 commit 8dc08a4。
+
+### Bug 二（腐化根因）：撤销 C 行未回退轴快照
+子树失败时从文件撤销本层 C 行（呈现文件同层两 C 行必须夹成功子断言），但 `F->cur` 保留了该 C 的 ¬c 效果——此后生成器内部轴与验证器按文件重放的轴**永久分叉**：L_d 按腐化轴算 v、对抗器按真实文件轴裁决 → 数千假 H1 拒绝（"L_d 精确填值仍被拒"之谜）。实证：hfail-1 对拍两侧顶层轴仅差一处 P20=[5,7] vs [5,12]。修复：frame 增 pre_axle 快照（commit 854fc3a）。修复后 H1 拒绝归零、probe 接受率 ~4%→~98%。
+- **教训**：旧 maxlen=197 是腐化状态引导出的畸形深枝；"搜索失败先问功能齐备再问策略"的既有教训再次生效——这次错在把第 0 类（实现错误）当成了第 2 类（搜索质量）。
+
+### 能力一：查询级缓存 + 配对毂盖 DP 最优覆盖
+--reducible 与 L_d 全矩阵（d×d 一次进程）按轴签名缓存；build_hubcap 按 rv CheckHubcap 结构约束（不相交匹配+其余成环、每条记账 2v、(H2) total≤20(d-6)+1）做位掩码 DP 精确最小覆盖，解锁 present11 式 (x,y) 配对毂盖（commit 3bbb519）。
+- **Bug 三**（配对毂盖）：回溯用 ctz(目标掩码) 反推主轮辐，但主轮辐=源掩码最低未设置位，目标掩码最低设置位来自源掩码更低 位，推断错位使发射结构与 dp 值不符。改为显式记录 cj/ck（commit 62cf59e）。配套 test-hubcap.c 入库：2 万组随机矩阵对拍家族暴力最优 + 逐字模拟 rv CheckHubcap 记账，全通过。
+
+### Bug 四（假 NOT_FOUND 的机理）：S/R 叶尝试被帧级锁存，根帧无法闭合
+s_done/r_done 在首次访问锁存，链每推进一条 ¬c 后新轴不再重试——而呈现的终局处置正是"链尾轴上的 R/H/S"（present11 的 L0 R 形态）。根帧等不到处置，DFS 只能穷尽细分空间收场为 NOT_FOUND（266 probes 零拒绝即"穷尽"，实为闭合不可能）。修复：链推进时重置叶游标，已拒候选由 memo 按轴签名跳过（commit 200378d）。
+
+### 结果：FOUND d=11（commit 75c88fa）
+- 产物：`cert-generator/found/present11-gen`（481 行完整呈现，自 Ω_11 算法化构造，240 probes，秒级；重跑逐字节复现）；
+- 双验收：原版 `rsst/code/discharge` 与 `cert-verifier/verify_rv` 从 rsst/code 运行各自独立输出 "…pgen-11 verified."，exit 均 0；
+- 结构抽样：首支 H 值 (1,1,2)(2,2,4)…(11,11,4)、次支 S 引用等与 present11 同构——纯算法构造复现了 RSST 的构造知识，契约达成。
+
+### 复发教训：管道掩盖退出码
+验收命令曾写成 `discharge … | tail -1; echo $?`，$? 取到 tail 的 0 而漏看 "Unable to open file rules"（cwd 不在 rsst/code）——DEVLOG 既有明文纪律仍踩中。铁律：验收类命令退出码一律不经管道获取，先落日志文件再单独 echo $?
+
