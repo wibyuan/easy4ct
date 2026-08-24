@@ -68,11 +68,44 @@ typedef struct {
 } pline;
 
 typedef struct {
-    pline ln[1024];
+    pline *ln;
     int cnt;
+    int cap;
 } pseq;
 
-static void seq_add(pseq *s, pline l) { s->ln[s->cnt++] = l; }
+/* 层级哨兵的帧栈转储（定义在 frame/stk2 之后） */
+static void dbg_dump_frames(void);
+
+static void seq_reserve(pseq *s, int need)
+{
+    if (need <= s->cap) return;
+    int c = s->cap ? s->cap : 4096;
+    while (c < need) c *= 2;
+    s->ln = realloc(s->ln, (size_t)c * sizeof(pline));
+    if (!s->ln) { fprintf(stderr, "oom: seq grow\n"); exit(30); }
+    s->cap = c;
+}
+
+static void seq_add(pseq *s, pline l)
+{
+    /* 层级一致性哨兵：呈现文件中相邻行的层差必须恰为 ±1（[D] §5 (iv)）。
+     * 违规即生成器状态机已腐化——当场转储帧栈与序列尾部并中止。 */
+    if (s->cnt > 0) {
+        int prev = s->ln[s->cnt - 1].lvl;
+        if (l.lvl < 0 || (l.lvl > prev + 1) || (l.lvl < prev - 1)) {
+            fprintf(stderr, "SEQ-BREAK: new L%d after L%d (cnt=%d)\n",
+                    l.lvl, prev, s->cnt);
+            fprintf(stderr, "  tail:");
+            for (int i = (s->cnt > 6 ? s->cnt - 6 : 0); i < s->cnt; i++)
+                fprintf(stderr, " [i%d L%d k%d]", i, s->ln[i].lvl, s->ln[i].kind);
+            fprintf(stderr, "\n");
+            dbg_dump_frames();
+            exit(77);
+        }
+    }
+    seq_reserve(s, s->cnt + 1);
+    s->ln[s->cnt++] = l;
+}
 
 /* 序列化为 present 文件（verifier 从 cwd 读 rules/unavoidable.conf） */
 static void write_present(const char *path, int d, const pseq *s)
@@ -434,6 +467,28 @@ typedef struct {
 } frame;
 
 static frame stk2[DEPTH_MAX + 4];
+static int g_top;   /* 哨兵转储用：build_loop 每轮同步 */
+
+static void dbg_dump_frames(void)
+{
+    fprintf(stderr, "  frames top=%d:", g_top);
+    for (int t = 0; t <= g_top && t < DEPTH_MAX + 4; t++)
+        fprintf(stderr, " [d%d cm%d pc%d sf%d ln%d lt%d]",
+                stk2[t].depth, stk2[t].cnt_mark, stk2[t].pre_c_cnt,
+                stk2[t].sub_failed, stk2[t].last_n, stk2[t].last_t);
+    fprintf(stderr, "\n");
+}
+
+/* 转换追踪（GEN_TRACE 开启时）：每次 top/--、恢复、追加都记一行，
+ * 用于定位帧栈与序列长度的第一处失配。 */
+static int trace_on = -1;
+static void tr(const char *what, int top, int cnt, int a, int b)
+{
+    if (trace_on < 0) trace_on = getenv("GEN_TRACE") != NULL;
+    if (trace_on)
+        fprintf(stderr, "[TR] %s top=%d cnt=%d %d=%d\n", what, top, cnt, a, b);
+}
+static int g_top;
 static const char *canddir = "out";
 static long g_probes, g_accepts;       /* 进度观测 */
 static int g_maxlen;
@@ -571,7 +626,7 @@ static int probe_line(int d, pseq *s, const pline *l, const axle *A,
         }
     } else if (l->kind == K_S) g_rej_sym++;
     else if (l->kind == K_R) g_rej_red++;
-    if (N < s->cnt + 2) { s->cnt--; return 0; }
+    if (N < s->cnt + 2) { tr("probe-rej", -1, s->cnt - 1, l->kind, l->lvl); s->cnt--; return 0; }
     fprintf(stderr, "unexpected error beyond placeholder: %s\n", hint);
     exit(9);
 }
@@ -585,6 +640,7 @@ static int build_loop(int d, pseq *s)
     memset(cond_m, 0, sizeof(cond_m));
 
     int top = 0;
+    g_top = 0;
     memset(&stk2[0], 0, sizeof(stk2[0]));
     stk2[0].cur = root;
     stk2[0].depth = 0;
@@ -596,6 +652,11 @@ static int build_loop(int d, pseq *s)
 
     while (top >= 0) {
         frame *F = &stk2[top];
+        g_top = top;
+        if (trace_on < 0) trace_on = getenv("GEN_TRACE") != NULL;
+        if (trace_on)
+            fprintf(stderr, "[HEAD] top=%d cnt=%d depth=%d sd%d rd%d\n",
+                    top, s->cnt, F->depth, F->s_done, F->r_done);
         int accepted = 0;
         if (g_probes / 500 != (g_probes + 1) / 500) {
             fprintf(stderr, "[prog] probes=%ld accepts=%ld maxlen=%d top=%d depth=%d len=%d | rej H1=%ld H2=%ld S=%ld R=%ld | memo hit=%ld miss=%ld\n",
@@ -608,6 +669,7 @@ static int build_loop(int d, pseq *s)
          * 必须夹一个已成功的子断言，级差恰 1），然后在 ¬c 轴上重走处置。 */
         if (F->sub_failed) {
             F->sub_failed = 0;
+            tr("restore-preC", top, F->pre_c_cnt, s->cnt, F->depth);
             s->cnt = F->pre_c_cnt;
             nsyms = F->pre_sym;
             F->cur = F->pre_axle;   /* 轴随 C 行一并回退，保持与文件重放一致 */
@@ -762,6 +824,7 @@ static int build_loop(int d, pseq *s)
         }
         if (F->depth >= dmax_eff || sym_full ||
             !pick_next(&F->cur, F->last_n, F->last_t, &n, &m)) {
+            tr("exhaust-cut", top, F->cnt_mark, s->cnt, F->depth);
             s->cnt = F->cnt_mark;          /* 整枝回溯 */
             nsyms = F->sym_mark;
             top--;
@@ -817,6 +880,7 @@ static int build_loop(int d, pseq *s)
         stk2[top].cur = AP;
         stk2[top].depth = F->depth + 1;
         stk2[top].cnt_mark = s->cnt;
+        tr("push", top, stk2[top].cnt_mark, s->cnt, F->depth);
         stk2[top].sym_mark = nsyms;
     }
     return 0;
@@ -851,7 +915,8 @@ int main(int argc, char **argv)
     (void)hint; (void)cand;
     for (int k = 0; k < nd; k++) {
         int d = ds[k];
-        if (build_loop(d, &(pseq){0})) {
+        pseq S = {0};
+        if (build_loop(d, &S)) {
             printf("FOUND d=%d -> %s（双验收通过：verify_rv + 原版 discharge）\n",
                    d, canddir);
         } else {
