@@ -707,8 +707,9 @@ static int build_loop(int d, pseq *s)
         }
 
         /* --- H 毂盖叶（L_d 全矩阵缓存查询 + 配对 DP 最优覆盖：
-         * v=L_d(A,·,·) 与对抗器同源必过 (H1)；(H2) 预算不过则此叶不可行 → 细分） --- */
-        if (!ab_no_h && F->depth >= 1 && qe) {
+         * v=L_d(A,·,·) 与对抗器同源必过 (H1)；(H2) 预算不过则此叶不可行 → 细分。
+         * 各深度（含根）皆可尝试：链尾轴的 H 也是合法终局处置 --- */
+        if (!ab_no_h && qe) {
             char axfile[512];
             snprintf(axfile, sizeof(axfile), "%s/_axq-%d", canddir, F->depth);
             write_axle_file(&F->cur, "_axlast");   /* 现场留档（最后尝试的轴） */
@@ -803,6 +804,14 @@ static int build_loop(int d, pseq *s)
         seq_add(s, l);                      /* C 行不单独 fight（pick 保证兼容） */
         axle AP = apply_c(&F->cur, n, m);
         F->cur = apply_neg(&F->cur, n, m);
+        /* 链推进到新轴（¬c）：三类叶对新轴须重新可用——呈现的终局处置
+         * 正是"链尾轴上的 R/H/S"（如 present11 的 L0 R）；S 扫描游标一并
+         * 归零，已拒候选由叶级 memo 按轴签名缓存跳过，不产生重复 probe。 */
+        F->s_done = 0;
+        F->r_done = 0;
+        F->sym_idx = 0;
+        F->sv_k = 0;
+        F->sv_e = 0;
         top++;
         memset(&stk2[top], 0, sizeof(stk2[top]));
         stk2[top].cur = AP;
