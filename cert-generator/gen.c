@@ -369,7 +369,10 @@ static qcent *qc_insert(const mkey k, int d)
 static int build_hubcap(int d, const int *mtx, hubcap *H, long *ptotal)
 {
     static long dp[1 << 11];
-    static signed char cs[1 << 11], cj[1 << 11];
+    /* 回溯记录：cs=0/1 表示 环/配对；cj=主轮辐（源掩码最低未设置位），
+     * ck=配对副轮辐。主轮辐不可在回溯时由 ctz(目标掩码) 推断——
+     * 目标掩码的最低设置位来自源掩码已有的更低 位。 */
+    static signed char cs[1 << 11], cj[1 << 11], ck[1 << 11];
     unsigned n = 1u << d;
     for (unsigned m = 0; m < n; m++) dp[m] = -1;
     dp[0] = 0;
@@ -378,12 +381,12 @@ static int build_hubcap(int d, const int *mtx, hubcap *H, long *ptotal)
         int s = __builtin_ctz(~m);
         unsigned m1 = m | (1u << s);
         long c1 = dp[m] + mtx[s * d + s];          /* 环 */
-        if (dp[m1] < 0 || c1 < dp[m1]) { dp[m1] = c1; cs[m1] = 0; cj[m1] = 0; }
+        if (dp[m1] < 0 || c1 < dp[m1]) { dp[m1] = c1; cs[m1] = 0; cj[m1] = (signed char)s; }
         for (int t = s + 1; t < d; t++) {           /* 配对 */
             if (m & (1u << t)) continue;
             unsigned m2 = m1 | (1u << t);
             long c2 = dp[m] + mtx[s * d + t];
-            if (dp[m2] < 0 || c2 < dp[m2]) { dp[m2] = c2; cs[m2] = 1; cj[m2] = (signed char)t; }
+            if (dp[m2] < 0 || c2 < dp[m2]) { dp[m2] = c2; cs[m2] = 1; cj[m2] = (signed char)s; ck[m2] = (signed char)t; }
         }
     }
     if (dp[n - 1] < 0) return -1;
@@ -392,13 +395,13 @@ static int build_hubcap(int d, const int *mtx, hubcap *H, long *ptotal)
     H->ntri = 0;
     unsigned m = n - 1;
     while (m) {
-        int s = __builtin_ctz(m);
+        int s = cj[m];
         if (cs[m] == 0) {
             H->x[H->ntri] = s + 1; H->y[H->ntri] = s + 1;
             H->v[H->ntri] = mtx[s * d + s]; H->ntri++;
             m &= ~(1u << s);
         } else {
-            int t = cj[m];
+            int t = ck[m];
             H->x[H->ntri] = s + 1; H->y[H->ntri] = t + 1;
             H->v[H->ntri] = mtx[s * d + t]; H->ntri++;
             m &= ~((1u << s) | (1u << t));
@@ -720,7 +723,9 @@ static int build_loop(int d, pseq *s)
                     l.ntri = H.ntri;
                     for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
                     if (getenv("GEN_DBG")) {
-                        fprintf(stderr, "[H-try] depth=%d total=%ld tri=[", F->depth, total);
+                        long vsum = 0;
+                        for (int i = 0; i < H.ntri; i++) vsum += H.v[i];
+                        fprintf(stderr, "[H-try] depth=%d total=%ld vsum=%ld tri=[", F->depth, total, vsum);
                         for (int i = 0; i < H.ntri; i++)
                             fprintf(stderr, "(%d,%d,%d)%s", H.x[i], H.y[i], H.v[i], i + 1 < H.ntri ? " " : "");
                         fprintf(stderr, "]\n");
