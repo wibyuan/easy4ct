@@ -818,6 +818,17 @@ Reduce(tp_axle *A, int lineno, int print)
    static tp_axle **Astack, *B;
    static tp_question *redquestions;
 
+   if (A != NULL && getenv("RV_DBG")) {
+      int dg = A->low[0];
+      fprintf(stderr, "[RED-in] lineno=%d AX:", lineno);
+      for (int q = 1; q <= 5 * dg; q++) {
+         if (A->low[q] == 5 && A->upp[q] == INFTY) continue;
+         fprintf(stderr, " %d:%d", q, A->low[q]);
+         if (A->low[q] != A->upp[q])
+            fprintf(stderr, "%c", A->upp[q] == INFTY ? '+' : '0' + A->upp[q]);
+      }
+      fprintf(stderr, "\n");
+   }
    if (A == NULL) {
       ALLOC(Astack, MAXASTACK, tp_axle *);
       for (i = 0; i < MAXASTACK; i++)

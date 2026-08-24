@@ -532,6 +532,17 @@ static int build_loop(int d, pseq *s)
                 int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
                 if (pr == 2) return 1;
                 if (pr == 1) accepted = 1;
+                else if (getenv("GEN_DBG")) {
+                    fprintf(stderr, "RJ-RED line=%d depth=%d hint=%.50s AX:",
+                            s->cnt + 3, F->depth, hint);
+                    for (int q = 1; q <= 5 * d; q++) {
+                        if (F->cur.low[q] == 5 && F->cur.upp[q] == INFTY) continue;
+                        fprintf(stderr, " %d:%d", q, F->cur.low[q]);
+                        if (F->cur.low[q] != F->cur.upp[q])
+                            fprintf(stderr, "%c", F->cur.upp[q] == INFTY ? '+' : '0' + F->cur.upp[q]);
+                    }
+                    fprintf(stderr, "\n");
+                }
             }
         }
         if (accepted) { top--; continue; }
