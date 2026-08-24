@@ -152,6 +152,9 @@ static bool pick_next(const axle *A, int last_n, int last_t, int *pn, int *pt)
 typedef struct { int number, nolines, value, pos[17], low[17], upp[17]; } outlet;
 typedef struct { const outlet *T; int x; } posout;
 
+/* 128 位轴签名键（叶裁决缓存与查询缓存共用） */
+typedef struct { uint64_t h1, h2; } mkey;
+
 typedef struct { int x[12], y[12], v[12], ntri; } hubcap;
 
 /* （load_outlets/DoOutlet_local 已删除——出口表的权威构建在对抗库内部，
@@ -280,9 +283,9 @@ static int query_reducible(const axle *A, const char *tmpfile)
     return val;
 }
 
-/* 查 L_d(A,i,i) for i=1..d 批量版：一次进程答全部轮辐。
- * v[i] 填入 out[1..d]；返回 0 成功，-1 失败。 */
-static int query_ld_batch(const axle *A, int d, int out[], const char *tmpfile)
+/* 查 L_d(A,x,y) 全矩阵批量版：一次进程答全部 (i,j) 对。
+ * mtx 按 1..d 行主序填入；返回 0 成功，-1 失败。 */
+static int query_ld_matrix(const axle *A, int d, int *mtx, const char *tmpfile)
 {
     if (write_axle_file(A, tmpfile) < 0) return -1;
     char pairfile[640], cmd[1400], buf[256];
@@ -290,21 +293,118 @@ static int query_ld_batch(const axle *A, int d, int out[], const char *tmpfile)
     FILE *P = fopen(pairfile, "w");
     if (!P) return -1;
     for (int i = 1; i <= d; i++)
-        fprintf(P, "%d %d\n", i, i);
+        for (int j = 1; j <= d; j++)
+            fprintf(P, "%d %d\n", i, j);
     fclose(P);
     snprintf(cmd, sizeof(cmd), "%s --ldbatch %s %s", BC_ABS, tmpfile, pairfile);
     FILE *Q = popen(cmd, "r");
     if (!Q) return -1;
-    int got = 0;
-    while (got < d && fgets(buf, sizeof(buf), Q)) {
+    int got = 0, need = d * d;
+    while (got < need && fgets(buf, sizeof(buf), Q)) {
         int v;
-        if (sscanf(buf, "RV_LD %d", &v) == 1) {
-            out[got + 1] = v;
-            got++;
-        }
+        if (sscanf(buf, "RV_LD %d", &v) == 1)
+            mtx[got++] = v;
     }
     pclose(Q);
-    return got == d ? 0 : -1;
+    return got == need ? 0 : -1;
+}
+
+/* ── 查询结果缓存（轴签名 → 可约判定 / L_d 矩阵）。
+ * DFS 回溯会反复重访同一节点；对抗库查询是轴状态的确定函数，
+ * 缓存只消除重复子进程开销，不改变任何裁决。 ── */
+#define QC_RED_UNKNOWN (-1)
+typedef struct {
+    uint64_t h1, h2;
+    int red;          /* QC_RED_UNKNOWN / 0 / 1 */
+    int *mtx;         /* d*d 的 L_d 矩阵（堆上，懒查询），NULL=未查 */
+} qcent;
+static qcent *qctab;
+static size_t qccap, qccount;
+
+static qcent *qc_slot(const mkey k)
+{
+    if (!qctab) return NULL;
+    size_t j = (size_t)(k.h1 >> 32) & (qccap - 1);
+    while (qctab[j].h1 || qctab[j].h2) {
+        if (qctab[j].h1 == k.h1 && qctab[j].h2 == k.h2) return &qctab[j];
+        j = (j + 1) & (qccap - 1);
+    }
+    return NULL;
+}
+
+static qcent *qc_insert(const mkey k, int d)
+{
+    if (k.h1 == 0 && k.h2 == 0) return NULL;
+    if (qccap == 0 || qccount * 10 >= qccap * 7) {
+        size_t ncap = qccap ? qccap * 2 : (1u << 20);
+        qcent *nt = calloc(ncap, sizeof(qcent));
+        if (!nt) { fprintf(stderr, "qc alloc fail\n"); exit(30); }
+        for (size_t i = 0; i < qccap; i++) {
+            if (!qctab[i].h1 && !qctab[i].h2) continue;
+            size_t j = (size_t)(qctab[i].h1 >> 32) & (ncap - 1);
+            while (nt[j].h1 || nt[j].h2) j = (j + 1) & (ncap - 1);
+            nt[j] = qctab[i];
+        }
+        free(qctab);
+        qctab = nt; qccap = ncap;
+    }
+    size_t j = (size_t)(k.h1 >> 32) & (qccap - 1);
+    while (qctab[j].h1 || qctab[j].h2) j = (j + 1) & (qccap - 1);
+    qctab[j].h1 = k.h1; qctab[j].h2 = k.h2;
+    qctab[j].red = QC_RED_UNKNOWN;
+    qctab[j].mtx = calloc((size_t)d * d, sizeof(int));
+    if (!qctab[j].mtx) { fprintf(stderr, "qc mtx alloc fail\n"); exit(30); }
+    memset(qctab[j].mtx, -1, (size_t)d * d * sizeof(int)); /* -1=未查 */
+    qccount++;
+    return &qctab[j];
+}
+
+
+/* ── 毂盖构造：配对+环的精确最小代价覆盖（位掩码 DP）。
+ * rv CheckHubcap 的结构约束：三元组集合须为"不相交匹配 + 其余成环"——
+ * 每个轮辐要么恰出现在一个配对 (x,y,v) 中（x、y 各计一次出现），要么
+ * 单独成环 (x,x,v)（一次列出计两次出现）；rv 记账每条贡献 2v，
+ * (H2) 即 total=2·Σcost ≤ 20(d-6)+1。取 cost(环 i)=L_d(i,i)、
+ * cost(配对 i,j)=L_d(i,j)，DP 求最小 Σcost 覆盖。返回 0 成功。 ── */
+static int build_hubcap(int d, const int *mtx, hubcap *H, long *ptotal)
+{
+    static long dp[1 << 11];
+    static signed char cs[1 << 11], cj[1 << 11];
+    unsigned n = 1u << d;
+    for (unsigned m = 0; m < n; m++) dp[m] = -1;
+    dp[0] = 0;
+    for (unsigned m = 0; m + 1 < n; m++) {
+        if (dp[m] < 0) continue;
+        int s = __builtin_ctz(~m);
+        unsigned m1 = m | (1u << s);
+        long c1 = dp[m] + mtx[s * d + s];          /* 环 */
+        if (dp[m1] < 0 || c1 < dp[m1]) { dp[m1] = c1; cs[m1] = 0; cj[m1] = 0; }
+        for (int t = s + 1; t < d; t++) {           /* 配对 */
+            if (m & (1u << t)) continue;
+            unsigned m2 = m1 | (1u << t);
+            long c2 = dp[m] + mtx[s * d + t];
+            if (dp[m2] < 0 || c2 < dp[m2]) { dp[m2] = c2; cs[m2] = 1; cj[m2] = (signed char)t; }
+        }
+    }
+    if (dp[n - 1] < 0) return -1;
+    *ptotal = 2 * dp[n - 1];
+    if (*ptotal > 20L * (d - 6) + 1) return -1;     /* (H2) 预算 */
+    H->ntri = 0;
+    unsigned m = n - 1;
+    while (m) {
+        int s = __builtin_ctz(m);
+        if (cs[m] == 0) {
+            H->x[H->ntri] = s + 1; H->y[H->ntri] = s + 1;
+            H->v[H->ntri] = mtx[s * d + s]; H->ntri++;
+            m &= ~(1u << s);
+        } else {
+            int t = cj[m];
+            H->x[H->ntri] = s + 1; H->y[H->ntri] = t + 1;
+            H->v[H->ntri] = mtx[s * d + t]; H->ntri++;
+            m &= ~((1u << s) | (1u << t));
+        }
+    }
+    return 0;
 }
 
 /* ── 叶级对抗在环：前缀渐进构造（事件循环）。
@@ -341,7 +441,6 @@ static long g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red;   /* 拒因分类 */
  * 相同状态重复出现时直接跳过已拒候选。128 位双哈希键防误跳。
  * 只缓存拒绝（接受即全局 FOUND 终止，无需缓存）。 ── */
 #include <stdint.h>
-typedef struct { uint64_t h1, h2; } mkey;
 static mkey *mtab;
 static size_t mcap, mcount;
 static long g_memo_hit, g_memo_miss;
@@ -560,12 +659,25 @@ static int build_loop(int d, pseq *s)
             continue;
         }
 
-        /* --- R 可约叶（权威查询 --reducible；通过才 probe R 行） --- */
+        /* --- 节点级查询缓存槽（R 判定与 L_d 矩阵共用，按轴签名） --- */
+        qcent *qe = NULL;
+        {
+            mkey ak = axle_sig(&F->cur, 0x24AC1EULL);
+            qe = qc_slot(ak);
+            if (!qe) qe = qc_insert(ak, d);
+        }
+
+        /* --- R 可约叶（权威查询 --reducible；结果按轴签名缓存） --- */
         if (!F->r_done) {
             F->r_done = 1;
-            int red = ab_no_rpred ? 1 : query_reducible(&F->cur, "_axr.tmp");
-            if (red < 0) { fprintf(stderr, "reducible query failed\n"); }
-            else if (red == 1) {
+            int red = ab_no_rpred ? 1 : QC_RED_UNKNOWN;
+            if (!ab_no_rpred && qe && qe->red == QC_RED_UNKNOWN) {
+                red = query_reducible(&F->cur, "_axr.tmp");
+                if (red >= 0) qe->red = red;
+            } else if (!ab_no_rpred && qe) {
+                red = qe->red;
+            }
+            if (red == 1) {
                 pline l = { .lvl = F->depth, .kind = K_R };
                 int pr = probe_line(d, s, &l, &F->cur, cand, hint, sizeof(hint));
                 if (pr == 2) return 1;
@@ -591,37 +703,29 @@ static int build_loop(int d, pseq *s)
             continue;
         }
 
-        /* --- H 毂盖叶（L_d 批量查询驱动：一次进程答全部轮辐，v_i=L_d(A,i,i)
-         * 精确填值，(H1) 与对抗器同源必过；(H2) 预算不过则该叶不可行 → 细分） --- */
-        if (!ab_no_h && F->depth >= 1) {
-            hubcap H;
-            long sum = 0;
+        /* --- H 毂盖叶（L_d 全矩阵缓存查询 + 配对 DP 最优覆盖：
+         * v=L_d(A,·,·) 与对抗器同源必过 (H1)；(H2) 预算不过则此叶不可行 → 细分） --- */
+        if (!ab_no_h && F->depth >= 1 && qe) {
             char axfile[512];
             snprintf(axfile, sizeof(axfile), "%s/_axq-%d", canddir, F->depth);
-            int vals[16];
-            bool ld_ok = query_ld_batch(&F->cur, d, vals, axfile) == 0;
-            if (ld_ok) {
-                for (int i = 1; i <= d; i++) {
-                    H.x[i - 1] = i;
-                    H.y[i - 1] = i;
-                    H.v[i - 1] = vals[i];
-                    sum += vals[i];
-                }
-                if (getenv("GEN_DBG")) {
-                    fprintf(stderr, "[H-try] depth=%d sum=%ld v=[", F->depth, sum);
-                    for (int i = 1; i <= d; i++) fprintf(stderr, "%d%s", vals[i], i < d ? "," : "");
-                    fprintf(stderr, "]\n");
-                }
-            }
             write_axle_file(&F->cur, "_axlast");   /* 现场留档（最后尝试的轴） */
-            if (ld_ok) {
-                H.ntri = d;
-                if (sum <= 10L * (d - 6)) {
+            if (qe->mtx[0] < 0 &&
+                query_ld_matrix(&F->cur, d, qe->mtx, axfile) != 0)
+                qe->mtx[0] = -1;                    /* 失败不缓存，下次重试 */
+            if (qe->mtx[0] >= 0) {
+                hubcap H;
+                long total = 0;
+                if (build_hubcap(d, qe->mtx, &H, &total) == 0) {
                     pline l = { .lvl = F->depth, .kind = K_H };
                     l.ntri = H.ntri;
                     for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
-                    /* v_i = L_d(A,i,i) 与对抗器同源，(H1)(H2) 应必过；
-                     * probe_line 仍执行：前缀确认 + 双验收 */
+                    if (getenv("GEN_DBG")) {
+                        fprintf(stderr, "[H-try] depth=%d total=%ld tri=[", F->depth, total);
+                        for (int i = 0; i < H.ntri; i++)
+                            fprintf(stderr, "(%d,%d,%d)%s", H.x[i], H.y[i], H.v[i], i + 1 < H.ntri ? " " : "");
+                        fprintf(stderr, "]\n");
+                    }
+                    /* v 与对抗器同源，(H1)(H2) 应必过；probe_line 仍执行：前缀确认 + 双验收 */
                     int pr = probe_line(d, s, &l, &F->cur, cand, hint, sizeof(hint));
                     if (pr == 2) return 1;
                     if (pr == 1) accepted = 1;
