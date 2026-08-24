@@ -534,10 +534,10 @@ static int build_loop(int d, pseq *s)
             else memo_add(sk);           /* 记录拒绝 */
         }
         if (accepted) {
-            /* 对照 rv main：处置行完成后 lev-- 并收缩 sym 栈——
-             * 删除 src_level >= 新 lev 的全部记录（源只存活到其紧邻使用）。 */
-            int nl = F->depth - 1;
-            while (nsyms > 0 && syms[nsyms - 1].src_level >= nl)
+            /* 对照 rv main：处置行完成后先收缩 sym 栈、后 lev--——删除条件是
+             * src_level >= 处置行层级（递减前），即 rv 的 nolines-1 >= lev；
+             * 源记录只存活到其所在层的链闭合。 */
+            while (nsyms > 0 && syms[nsyms - 1].src_level >= F->depth)
                 nsyms--;
             top--;
             continue;
@@ -566,7 +566,13 @@ static int build_loop(int d, pseq *s)
                 }
             }
         }
-        if (accepted) { top--; continue; }
+        if (accepted) {
+            /* R 处置同样触发 sym 收缩（rv main 对 S/R/H 一视同仁） */
+            while (nsyms > 0 && syms[nsyms - 1].src_level >= F->depth)
+                nsyms--;
+            top--;
+            continue;
+        }
 
         /* --- H 毂盖叶（L_d 批量查询驱动：一次进程答全部轮辐，v_i=L_d(A,i,i)
          * 精确填值，(H1) 与对抗器同源必过；(H2) 预算不过则该叶不可行 → 细分） --- */
@@ -606,7 +612,13 @@ static int build_loop(int d, pseq *s)
                 /* 预算超限或意外被拒：此叶不可行 → 落入细分 */
             }
         }
-        if (accepted) { top--; continue; }
+        if (accepted) {
+            /* H 处置同样触发 sym 收缩（rv main 对 S/R/H 一视同仁） */
+            while (nsyms > 0 && syms[nsyms - 1].src_level >= F->depth)
+                nsyms--;
+            top--;
+            continue;
+        }
 
         /* --- 细分（C 行展开子层） --- */
         int n = 0, m = 0;
