@@ -422,7 +422,7 @@ static void ablation_init(void)
 
 /* 追加一行 → 补占位 Q.E.D. → fight。返回：1=该行被接受（错误落在占位行），
  * 0=该行被拒（撤销由调用者 s->cnt-- 完成），2=完整通过（FOUND）。 */
-static int probe_line(int d, pseq *s, const pline *l,
+static int probe_line(int d, pseq *s, const pline *l, const axle *A,
                       const char *cand, char *hint, size_t hn)
 {
     seq_add(s, *l);
@@ -450,6 +450,18 @@ static int probe_line(int d, pseq *s, const pline *l,
             for (int q = 0; q < l->ntri; q++)
                 fprintf(stderr, "%d%s", l->v[q], q + 1 < l->ntri ? "," : "");
             fprintf(stderr, "] hint=%.60s\n", hint);
+            /* H1 现场留档：候选 present + 生成器视角轴，供离线对拍
+             * （--ldbatch 重放 v 值、RV_DBG 对拍验证时轴状态） */
+            if (strstr(hint, "upper bound") && g_rej_h1 <= 20) {
+                char pf[640], af[640];
+                snprintf(pf, sizeof(pf), "%s/hfail-%ld.present", canddir, g_rej_h1);
+                snprintf(af, sizeof(af), "%s/hfail-%ld.axle", canddir, g_rej_h1);
+                FILE *C = fopen(cand, "r"), *O = fopen(pf, "w");
+                if (C && O) { int ch; while ((ch = fgetc(C)) != EOF) fputc(ch, O); }
+                if (C) fclose(C);
+                if (O) fclose(O);
+                write_axle_file(A, af);
+            }
         }
     } else if (l->kind == K_S) g_rej_sym++;
     else if (l->kind == K_R) g_rej_red++;
@@ -528,7 +540,7 @@ static int build_loop(int d, pseq *s)
             sk.h2 = fnv1a(&he, sizeof(int), sk.h2);
             if (memo_known(sk)) { g_memo_hit++; continue; }
             g_memo_miss++;
-            int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
+            int pr = probe_line(d, s, &l, &F->cur, cand, hint, sizeof(hint));
             if (pr == 2) return 1;
             if (pr == 1) accepted = 1;
             else memo_add(sk);           /* 记录拒绝 */
@@ -550,7 +562,7 @@ static int build_loop(int d, pseq *s)
             if (red < 0) { fprintf(stderr, "reducible query failed\n"); }
             else if (red == 1) {
                 pline l = { .lvl = F->depth, .kind = K_R };
-                int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
+                int pr = probe_line(d, s, &l, &F->cur, cand, hint, sizeof(hint));
                 if (pr == 2) return 1;
                 if (pr == 1) accepted = 1;
                 else if (getenv("GEN_DBG")) {
@@ -605,7 +617,7 @@ static int build_loop(int d, pseq *s)
                     for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
                     /* v_i = L_d(A,i,i) 与对抗器同源，(H1)(H2) 应必过；
                      * probe_line 仍执行：前缀确认 + 双验收 */
-                    int pr = probe_line(d, s, &l, cand, hint, sizeof(hint));
+                    int pr = probe_line(d, s, &l, &F->cur, cand, hint, sizeof(hint));
                     if (pr == 2) return 1;
                     if (pr == 1) accepted = 1;
                 }
