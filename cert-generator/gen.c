@@ -277,15 +277,21 @@ static int fight_one(const char *exe, const char *cand, char *out, size_t n)
     return (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : 1;
 }
 
-/* 返回 0 = 双验收通过；其余=失败（out 携带线索） */
+/* 过程裁决：仅对抗库（与原版逐字节语义等价，make check 回归保证）。
+ * 原版 discharge 不逐 probe 陪跑——其角色是终局验收权威（build_loop
+ * 返回 FOUND 前，由 main 对最终产物单独跑一次原版），省一半进程开销。 */
 static int fight(const char *cand, char *out, size_t n)
 {
-    char out2[256];
-    int rc;
-    rc = fight_one(BC_ABS, cand, out, n);
-    if (rc != 0) return rc;
-    rc = fight_one(ORIG_ABS, cand, out2, sizeof(out2));
-    return rc;
+    return fight_one(BC_ABS, cand, out, n);
+}
+
+/* 终局验收：FOUND 判据的第 2 条——原版 rsst discharge 必须独立通过。
+ * 返回 0 = 原版 verified；非 0 = 失败（此时 FOUND 不成立，如实报错退出：
+ * 若发生即说明 verify_rv 与原版存在语义分歧，属对抗库事故而非搜索失败）。 */
+static int final_acceptance(const char *cand)
+{
+    char out[256];
+    return fight_one(ORIG_ABS, cand, out, sizeof(out));
 }
 
 /* ── 权威查询：写轴文件 → 调对抗库查询入口 → 解析结果。
@@ -917,6 +923,13 @@ int main(int argc, char **argv)
         int d = ds[k];
         pseq S = {0};
         if (build_loop(d, &S)) {
+            char finalcand[512];
+            snprintf(finalcand, sizeof(finalcand), "%s/pgen-%d", canddir, d);
+            if (final_acceptance(finalcand) != 0) {
+                printf("FOUND-REJECTED-BY-ORIGINAL d=%d：verify_rv 通过但原版 discharge 拒绝"
+                       "——对抗库语义分歧事故，非搜索失败，如实上报\n", d);
+                return 3;
+            }
             printf("FOUND d=%d -> %s（双验收通过：verify_rv + 原版 discharge）\n",
                    d, canddir);
         } else {
