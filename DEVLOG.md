@@ -394,6 +394,30 @@ present7 verified.  …  present11 verified.
 - 作者连续质问"只增不改"出处（AGENTS.md 对抗库纪律节第三条，commit 0b2a49d 引入）并明令去除——该条款被我机械误读为"冻结 rv_discharge.c 本身"，导致 L_d 查询 API 的方案设计走向旁路（另起 rv_query.c 复制一份 CheckBound），在对抗库内部制造第二份同源拷贝——恰是"两套同源实现偏差风险"在家门口重演。
 - 修订后：对抗库解耦重构放开（直接在 rv_discharge.c 上抽取可复用入口），行为语义仍以逐字节对照移植 + make check 全绿为验收。
 
+### L_d 查询 API 落地、架构定案与机理总结（2026-08-23 深夜）
+
+**落地内容**：
+1. `--query <axlefile> <x> <y>`：二分 CheckBound 求 min{v}，输出 RV_LD；CheckBound 解耦为可失败返回 int，CLI 行为零变化（CheckHubcap 包装层补发原 Error）；outlets 表提升文件级。
+2. `--reducible <axlefile>`：Reduce 权威判定，输出 RV_RED。双向验证：Ω_11=0、B1 轴=1。
+3. gen.c 接入：H 叶 v_i=L_d(A,i,i) 精确填值（族表/NFAM/per-fam/自适应全部退役），R 叶改权威查询预判；本地复刻数学（conf/questions/load_confs/make_question/Getadjmat/DoFan/GetEdgelist/AddToList/SubConf/RootedSubConf/find_good/reducible_walk/DoOutlet_local/load_outlets）约 -450 行全部移除。
+
+**正确性证据**：present11 第一毂盖轴上 L_d(1,1)=2、(2,2)=4、(5,5)=5、(11,11)=4——与 RSST 手写 v **逐成员完全一致**。RSST 的 H 行本来就是用同一 CheckBound 算出来的，查询 API 复现了他们的构造知识。
+
+**效果**：H1 拒绝从 88% → 0；maxlen 107→141→185 持续生长（此前卡死在 107）。
+
+**为什么 API 解耦查询能精确化（机理，作者提问后的总结）**：
+1. **单一权威实现**：查询调用的就是最终验收的同一段代码，L_d 不是预测而是权威函数值，"两套实现是否一致"的问题被物理消解；
+2. **信息量反转**：旧模式对抗器每次只回 1 bit（过/不过），生成器从拒绝里推不出方向；查询直接返回函数值本身——"给生成提供更多线索"的真正含义是把判定能力本身暴露为接口；
+3. **消灭翻译损耗**："rv 语义→我的理解→我的代码"两次翻译的累积误差，随中间层删除而归零；
+4. RSST 的 H 行从来不是试出来的——是用同一 CheckBound 算出各位置 L_d 再填入。此前误读为"精调的好形态"并用族表/bandit/ML 去**模拟试错过程**，全是代理模型的代理；代理必有误差，直调没有。记忆化零命中（DFS 无精确重复）、自适应失败（映射非单调）都由此解释。
+
+**既定架构固化**：构造归生成器，判定归对抗库，中间只走查询。未来缺什么判定能力就解耦什么入口。
+
+**已知边界（工程代价，非设计缺陷）**：
+- 单次查询进程开销（加载 rules/conf 数十 ms），每叶 d 次 → 必要时加批量查询入口摊薄；
+- 大 maxch 下 CheckBound 全量递归慢（挂起事故的元凶），L_d 二分起点应低值渐进或加内部时限；
+- S 对称叶强制判定仍是本地逐位比较（线索级，终判在对抗器兜底），彻底权威化优先级排后。
+
 ### 路径穿越复发与调试挂起事故（2026-08-23 深夜，用户严重警告）
 
 **事故一：路径穿越出仓库边界。** 需要 git 对比 HEAD 版本时，我构造了 `cd /home/wibyu && git show ...`——`/home/wibyu` 是仓库的**父目录、仓库之外**！被权限系统拦截、会话中断。正确写法是 `git -C /home/wibyu/easy4ct show ...`（不移动进程视角）。这与 gen.c 的 `execl("../cert-verifier/verify_rv")` 事故完全同构：长会话疲劳下路径构造不检查，凭模糊印象用父目录相对跳转，把"能跑通"置于"路径合法性"之上。
