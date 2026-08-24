@@ -584,6 +584,11 @@ static int build_loop(int d, pseq *s)
                     H.v[i - 1] = vals[i];
                     sum += vals[i];
                 }
+                if (getenv("GEN_DBG")) {
+                    fprintf(stderr, "[H-try] depth=%d sum=%ld v=[", F->depth, sum);
+                    for (int i = 1; i <= d; i++) fprintf(stderr, "%d%s", vals[i], i < d ? "," : "");
+                    fprintf(stderr, "]\n");
+                }
             }
             write_axle_file(&F->cur, "_axlast");   /* 现场留档（最后尝试的轴） */
             if (ld_ok) {
