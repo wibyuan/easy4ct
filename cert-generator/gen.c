@@ -31,6 +31,7 @@
 #define DEPTH_MAX 9              /* 细分深度上限（present11 最深 L9，超过必无解） */
 #define ADJ_MAX 64               /* 轴数组尺寸（rv CARTVERT=5*MAXVAL+2=62） */
 #define MAXOUTLETS 110
+#define MAXSYM_ACTIVE 50    /* rv MAXSYM：活跃对称记录上限，超出即对抗器 Error */
 #define INFTY 12
 
 /* ── 轴 ── */
@@ -520,7 +521,15 @@ static int build_loop(int d, pseq *s)
             if (pr == 1) accepted = 1;
             else memo_add(sk);           /* 记录拒绝 */
         }
-        if (accepted) { top--; continue; }
+        if (accepted) {
+            /* 对照 rv main：处置行完成后 lev-- 并收缩 sym 栈——
+             * 删除 src_level >= 新 lev 的全部记录（源只存活到其紧邻使用）。 */
+            int nl = F->depth - 1;
+            while (nsyms > 0 && syms[nsyms - 1].src_level >= nl)
+                nsyms--;
+            top--;
+            continue;
+        }
 
         /* --- R 可约叶（权威查询 --reducible；通过才 probe R 行） --- */
         if (!F->r_done) {
@@ -584,7 +593,17 @@ static int build_loop(int d, pseq *s)
         /* --- 细分（C 行展开子层） --- */
         int n = 0, m = 0;
         int dmax_eff = ab_depth_max < 0 ? DEPTH_MAX : ab_depth_max;
-        if (F->depth >= dmax_eff ||
+        /* MAXSYM 保护（对照 rv CheckCondition）：本行若会被记录为对称源
+         * （路径条件全 fan-free）且活跃 sym 已达 50，对抗器会 Error exit
+         * ——生成器必须避免写出这样的 C 行，视同无细分可选。 */
+        bool sym_full = false;
+        {
+            bool good = true;
+            for (int i = 0; i <= F->depth; i++)
+                if (cond_n[i] <= 0 || cond_n[i] > 2 * d) { good = false; break; }
+            if (good && nsyms >= MAXSYM_ACTIVE) sym_full = true;
+        }
+        if (F->depth >= dmax_eff || sym_full ||
             !pick_next(&F->cur, F->last_n, F->last_t, &n, &m)) {
             s->cnt = F->cnt_mark;          /* 整枝回溯 */
             nsyms = F->sym_mark;
