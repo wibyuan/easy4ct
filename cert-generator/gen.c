@@ -324,6 +324,10 @@ typedef struct {
     int last_n, last_t;        /* 上次细分位置（pick_next 全序推进） */
     int sub_failed;            /* 子层刚失败：先撤销本层 C 行再续 */
     int pre_c_cnt, pre_sym;    /* 本层最后一个 C 行写入前的标记 */
+    axle pre_axle;             /* 本层最后一个 C 行写入前的轴快照：
+                                * 撤销 C 行时必须一并回退 cur——文件里删了
+                                * 该 C，验证器重放就不会有它的 ¬c 效果，
+                                * 内部轴若保留即与文件永久分叉（腐化根因） */
 } frame;
 
 static frame stk2[DEPTH_MAX + 4];
@@ -504,6 +508,7 @@ static int build_loop(int d, pseq *s)
             F->sub_failed = 0;
             s->cnt = F->pre_c_cnt;
             nsyms = F->pre_sym;
+            F->cur = F->pre_axle;   /* 轴随 C 行一并回退，保持与文件重放一致 */
         }
 
         /* --- S 对称叶 --- */
@@ -656,6 +661,7 @@ static int build_loop(int d, pseq *s)
         F->last_n = n; F->last_t = m;
         F->pre_c_cnt = s->cnt;             /* C 行写入前标记（子层失败时撤销到此处） */
         F->pre_sym = nsyms;
+        F->pre_axle = F->cur;              /* 轴快照（撤销时与 C 行一并回退） */
         /* sym 候选记录（对照 rv CheckCondition cond 数组语义） */
         {
             bool good = true;
