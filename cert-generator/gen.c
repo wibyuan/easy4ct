@@ -238,7 +238,8 @@ static unsigned long long rnd(void)
     return g_rng;
 }
 
-static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *pm)
+static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
+                          int *pn, int *pm)
 {
     static const char *seedenv = NULL;
     if (rnd_on < 0) {
@@ -305,7 +306,10 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
                     st = (last_n >= lo0[q] && last_n <= hi0[q]) ? last_n + 1
                                                                 : hi0[q] + 1;
                 for (int n = st; n <= hi0[q]; n++)
-                    if (cond_feasible(A, n, CM[q])) { *pn = n; *pm = CM[q]; return true; }
+                    if (cond_feasible(A, n, CM[q])) {
+                        if (skip > 0) { skip--; continue; }
+                        *pn = n; *pm = CM[q]; return true;
+                    }
             }
             return false;
         }
@@ -345,10 +349,16 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
                     for (int q = 0; q < np; q++)
                         if (P[q] == last_n) { t0 = q + 1; break; }
                 for (int t = t0; t < np; t++)
-                    if (cond_feasible(A, P[t], RK[r])) { *pn = P[t]; *pm = RK[r]; return true; }
+                    if (cond_feasible(A, P[t], RK[r])) {
+                        if (skip > 0) { skip--; continue; }
+                        *pn = P[t]; *pm = RK[r]; return true;
+                    }
             } else {
                 for (int n = (r == sr ? n0 : 1); n <= 5 * d; n++)
-                    if (cond_feasible(A, n, RK[r])) { *pn = n; *pm = RK[r]; return true; }
+                    if (cond_feasible(A, n, RK[r])) {
+                    if (skip > 0) { skip--; continue; }
+                    *pn = n; *pm = RK[r]; return true;
+                }
             }
         }
         return false;
@@ -376,7 +386,10 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
             r0++;                                        /* 严格其后 */
         }
         for (int r = r0; r < NO; r++) {
-            if (cond_feasible(A, n, ORD[r])) { *pn = n; *pm = ORD[r]; return true; }
+            if (cond_feasible(A, n, ORD[r])) {
+                if (skip > 0) { skip--; continue; }
+                *pn = n; *pm = ORD[r]; return true;
+            }
         }
     }
     return false;
@@ -386,9 +399,10 @@ static int ext_mode = -1;   /* GEN_EXT 门控 */
 static bool pick_next_auto(const axle *A, int last_n, int last_m, int *pn, int *pm)
 {
     if (ext_mode < 0) ext_mode = getenv("GEN_EXT") != NULL;
-    if (ext_mode) return pick_next_ext(A, last_n, last_m, pn, pm);
+    if (ext_mode) return pick_next_ext(A, last_n, last_m, 0, pn, pm);
     return pick_next(A, last_n, last_m, pn, pm);
 }
+
 
 /* ── 对抗库出口编码的本地视图（仅供 S 强制的逐位比较作线索；
  * 出口表的权威构建在对抗库内部，生成器不再复刻 ReadOutlets/DoOutlet。）── */
@@ -898,6 +912,88 @@ static int probe_line(int d, pseq *s, const pline *l, const axle *A,
     exit(9);
 }
 
+/* ── 闭包优先（GEN_CLOFIRST 门控）：细分前按当前激活全序枚举前 CLO_B 个
+ * 可行候选，判定其孩子轴能否被"下一行立即闭合"（R：--redbatch 权威批量；
+ * S：本地 OF/RF 扫描活跃对称源），命中者按原相对序提前——稳定划分而非
+ * 跳选。证据：RSST d9/d10 基座节点子枚举为闭包分支先行（C(1,-5)→R、
+ * C(4,-5)→R、C(2,+8)→H、C(3,+8)→H 先于深分支）。注意：提前打乱原全序，
+ * 本模式下搜索不再完备（IMPOSSIBLE 须默认模式复核）；FOUND 正确性不受
+ * 影响（每行仍经对抗器逐行验收）。 ── */
+#define CLO_B 48
+static int clofirst_on = -1;
+
+static bool seek_clofirst_child(const axle *A,
+                                const int *last_n, const int *last_m,
+                                int *pn, int *pm)
+{
+    if (clofirst_on < 0) clofirst_on = getenv("GEN_CLOFIRST") != NULL;
+    if (!clofirst_on || rnd_on > 0) return false;
+    int d = A->low[0];
+    static axle ch[CLO_B];
+    static int cni[CLO_B], cmi[CLO_B];
+    unsigned char clo[CLO_B];
+    memset(clo, 0, sizeof(clo));
+    int K = 0;
+    for (int s = 0; s < CLO_B; s++) {
+        int n, m;
+        if (!pick_next_ext(A, *last_n, *last_m, s, &n, &m)) break;
+        cni[K] = n; cmi[K] = m;
+        ch[K] = apply_c(A, n, m);
+        K++;
+    }
+    if (!K) return false;
+    /* S 立即可闭合（本地免费） */
+    for (int i = 0; i < K; i++)
+        for (int q = 0; q < nsyms && !clo[i]; q++)
+            for (int k = 0; k < d && !clo[i]; k++)
+                for (int e = 0; e < 2 && !clo[i]; e++)
+                    clo[i] = (e ? ReflForced_local(&ch[i], &syms[q].T, k + 1)
+                                : OutletForced_local(&ch[i], &syms[q].T, k + 1)) ? 1 : 0;
+    /* R 可约（--redbatch 单次批量） */
+    {
+        char listp[600], af[600], cmd[1200], buf[256];
+        snprintf(listp, sizeof(listp), "%s/_axrc%s", canddir, SCR);
+        FILE *L = fopen(listp, "w");
+        if (L) {
+            int bad = 0;
+            for (int i = 0; i < K && !bad; i++) {
+                snprintf(af, sizeof(af), "%s/_axrq-%d%s", canddir, i, SCR);
+                if (write_axle_file(&ch[i], af) < 0) bad = 1;
+                else fprintf(L, "%s\n", af);
+            }
+            fclose(L);
+            if (!bad) {
+                snprintf(cmd, sizeof(cmd), "%s --redbatch %s", BC_ABS, listp);
+                FILE *Q = popen(cmd, "r");
+                if (Q) {
+                    for (int i = 0; i < K && fgets(buf, sizeof(buf), Q); ) {
+                        int v = -1;
+                        if (sscanf(buf, "RV_RED %d", &v) == 1) {
+                            if (v == 1) {
+                                clo[i] = 1;
+                                mkey ak = axle_sig(&ch[i], 0x24AC1EULL);
+                                qcent *qe = qc_slot(ak);
+                                if (!qe) qe = qc_insert(ak, d);
+                                if (qe) qe->red = 1;
+                            }
+                            i++;
+                        }
+                    }
+                    pclose(Q);
+                }
+            }
+            for (int i = 0; i < K; i++) {
+                snprintf(af, sizeof(af), "%s/_axrq-%d%s", canddir, i, SCR);
+                unlink(af);
+            }
+            unlink(listp);
+        }
+    }
+    for (int i = 0; i < K; i++)
+        if (clo[i]) { *pn = cni[i]; *pm = cmi[i]; return true; }
+    return false;
+}
+
 static int build_loop(int d, pseq *s)
 {
     axle root;
@@ -1094,8 +1190,11 @@ static int build_loop(int d, pseq *s)
                 if (cond_n[i] <= 0 || cond_n[i] > 2 * d) { good = false; break; }
             if (good && nsyms >= MAXSYM_ACTIVE) sym_full = true;
         }
+        bool sought = false;
+        if (!sym_full && F->depth < dmax_eff)
+            sought = seek_clofirst_child(&F->cur, &F->last_n, &F->last_t, &n, &m);
         if (F->depth >= dmax_eff || sym_full ||
-            !pick_next_auto(&F->cur, F->last_n, F->last_t, &n, &m)) {
+            (!sought && !pick_next_auto(&F->cur, F->last_n, F->last_t, &n, &m))) {
             tr("exhaust-cut", top, F->cnt_mark, s->cnt, F->depth);
             s->cnt = F->cnt_mark;          /* 整枝回溯 */
             nsyms = F->sym_mark;
