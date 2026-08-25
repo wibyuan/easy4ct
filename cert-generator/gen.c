@@ -736,6 +736,28 @@ static int probe_line(int d, pseq *s, const pline *l, const axle *A,
         if (getenv("GEN_DBG") && g_rej_sym <= 15) {
             fprintf(stderr, "SJ line=%d k=%d e=%d srclvl=%d hint=%.70s\n",
                     s->cnt + 2 - 1, l->sk, l->se, l->sl, hint);
+            /* SJT 取证：被拒 S 行引用源的生成器侧 T 全文 + 本地判定复算
+             * + cond 残留与 sym 栈清单——与验证器 RVSYM-T/A 逐位对拍，
+             * 定位"本地放行、对抗器拒绝"的分歧面（默认路径零变化） */
+            for (int q = 0; q < nsyms; q++) {
+                if (syms[q].src_line != l->sm) continue;
+                sym_entry *SE = &syms[q];
+                fprintf(stderr, "SJT src=%d lvl=%d nolines=%d T:",
+                        SE->src_line, SE->src_level, SE->T.nolines);
+                for (int r = 0; r < SE->T.nolines; r++)
+                    fprintf(stderr, " %d:[%d,%d]",
+                            SE->T.pos[r], SE->T.low[r], SE->T.upp[r]);
+                fprintf(stderr, "\nSJT-local of=%d rf=%d\n",
+                        OutletForced_local(A, &SE->T, l->sk + 1),
+                        ReflForced_local(A, &SE->T, l->sk + 1));
+            }
+            fprintf(stderr, "COND:");
+            for (int q = 0; q <= DEPTH_MAX; q++)
+                fprintf(stderr, " %d:(%d,%d)", q, cond_n[q], cond_m[q]);
+            fprintf(stderr, "\nSYMSTACK n=%d:", nsyms);
+            for (int q = 0; q < nsyms; q++)
+                fprintf(stderr, " %d/L%d", syms[q].src_line, syms[q].src_level);
+            fprintf(stderr, "\n");
             char pf[640], af[640];
             snprintf(pf, sizeof(pf), "%s/sfail-%ld.present", canddir, g_rej_sym);
             snprintf(af, sizeof(af), "%s/sfail-%ld.axle", canddir, g_rej_sym);
