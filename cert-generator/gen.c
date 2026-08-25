@@ -571,6 +571,10 @@ typedef struct {
                                 * 撤销 C 行时必须一并回退 cur——文件里删了
                                 * 该 C，验证器重放就不会有它的 ¬c 效果，
                                 * 内部轴若保留即与文件永久分叉（腐化根因） */
+    int pre_cn[DEPTH_MAX + 2], pre_cm[DEPTH_MAX + 2];   /* 最后一个 C 写入前的 cond 快照 */
+    int cn0[DEPTH_MAX + 2], cm0[DEPTH_MAX + 2];         /* 本层入栈时刻的 cond 快照：
+                                * rv 的 cond 只由文件前缀决定；剪行后不同步回退，
+                                * 幽灵残值会进入对称源 T（S 拒绝根因，2026-08-25） */
 } frame;
 
 static frame stk2[DEPTH_MAX + 4];
@@ -789,6 +793,8 @@ static int build_loop(int d, pseq *s)
     stk2[0].depth = 0;
     stk2[0].cnt_mark = 0;
     stk2[0].sym_mark = 0;
+    memcpy(stk2[0].cn0, cond_n, sizeof(stk2[0].cn0));
+    memcpy(stk2[0].cm0, cond_m, sizeof(stk2[0].cm0));
 
     char cand[512], hint[1024];
     snprintf(cand, sizeof(cand), "%s/pgen-%d%s", canddir, d, SCR);
@@ -816,6 +822,9 @@ static int build_loop(int d, pseq *s)
             s->cnt = F->pre_c_cnt;
             nsyms = F->pre_sym;
             F->cur = F->pre_axle;   /* 轴随 C 行一并回退，保持与文件重放一致 */
+            memcpy(cond_n, F->pre_cn, sizeof(cond_n));   /* cond 同回滚（rv 的
+             * cond 只由文件前缀决定——残值会伪造/污染对称源 T） */
+            memcpy(cond_m, F->pre_cm, sizeof(cond_m));
         }
 
         /* --- S 对称叶 --- */
@@ -970,6 +979,9 @@ static int build_loop(int d, pseq *s)
             tr("exhaust-cut", top, F->cnt_mark, s->cnt, F->depth);
             s->cnt = F->cnt_mark;          /* 整枝回溯 */
             nsyms = F->sym_mark;
+            memcpy(cond_n, F->cn0, sizeof(cond_n));   /* 本层全部 C 的 cond
+             * 效果一并回退（剪行后验证器重放不再有这些条件） */
+            memcpy(cond_m, F->cm0, sizeof(cond_m));
             top--;
             if (top >= 0) stk2[top].sub_failed = 1;
             continue;
@@ -978,6 +990,8 @@ static int build_loop(int d, pseq *s)
         F->pre_c_cnt = s->cnt;             /* C 行写入前标记（子层失败时撤销到此处） */
         F->pre_sym = nsyms;
         F->pre_axle = F->cur;              /* 轴快照（撤销时与 C 行一并回退） */
+        memcpy(F->pre_cn, cond_n, sizeof(F->pre_cn));   /* cond 快照（同上） */
+        memcpy(F->pre_cm, cond_m, sizeof(F->pre_cm));
         /* sym 候选记录（对照 rv CheckCondition cond 数组语义）：
          * 记录发生在本行条件写入 cond[depth] 之前（rv 同序，读旧槽位）。 */
         {
@@ -1026,6 +1040,8 @@ static int build_loop(int d, pseq *s)
         stk2[top].cnt_mark = s->cnt;
         tr("push", top, stk2[top].cnt_mark, s->cnt, F->depth);
         stk2[top].sym_mark = nsyms;
+        memcpy(stk2[top].cn0, cond_n, sizeof(stk2[top].cn0));
+        memcpy(stk2[top].cm0, cond_m, sizeof(stk2[top].cm0));
     }
     return 0;
 }
