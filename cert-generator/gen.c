@@ -219,12 +219,50 @@ static bool cond_feasible(const axle *A, int n, int m)
 
 /* 同一全序下严格取"上一个候选之后"的第一个可行者。
  * 全序：(n 升序, 秩升序)；秩表 = {+6,+7,+8,+9,-5,-6,-7,-8}（正 m 优先）。
- * 注：剥地板序 {-5..} 曾试配但首轮实验被并发草稿污染判无效，待干净重测；
- * 当前保持已验证配置（d=11→349 行、d=10→1199 行均 FOUND 双验收）。 */
+ *
+ * 随机扰动（GEN_SEED 设定后激活）：在全体可行候选中均匀抽取，替代固定全序。
+ * 动机：确定性字典序下降的闭合时间是任意 tie-break 下的混沌运气——同一算法
+ * 因无关顺序差即可差一个数量级（S 行号修复前后 d=11 的对照实证）。均匀随机
+ * 破坏脆弱性而不引入任何实例数据；配合外层换种子重启，把"一次轨迹的运气"
+ * 换成"分布上的成功率"。终止性不受影响：每次施加 ¬c 单调收紧一个界，
+ * 同一 (n,m) 在同链上不可复选（收紧后立即失可行）。 */
+static const int RANK[8] = {6, 7, 8, 9, -5, -6, -7, -8};
+static unsigned long long g_rng = 0;
+static int rnd_on = -1;
+
+static unsigned long long rnd(void)
+{
+    g_rng ^= g_rng << 13;
+    g_rng ^= g_rng >> 7;
+    g_rng ^= g_rng << 17;
+    return g_rng;
+}
+
 static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *pm)
 {
-    static const int RANK[8] = {6, 7, 8, 9, -5, -6, -7, -8};
+    static const char *seedenv = NULL;
+    if (rnd_on < 0) {
+        seedenv = getenv("GEN_SEED");
+        rnd_on = (seedenv != NULL && seedenv[0] != '\0');
+        if (rnd_on) {
+            g_rng = 0x9E3779B97F4A7C15ULL ^ (unsigned long long)atoll(seedenv);
+            if (!g_rng) g_rng = 1;
+        }
+    }
     int d = A->low[0];
+    if (rnd_on) {
+        static int cn[5 * 64], cm[8 * 64];
+        int K = 0;
+        for (int n = 1; n <= 5 * d; n++)
+            for (int r = 0; r < 8; r++)
+                if (cond_feasible(A, n, RANK[r]) && K < 5 * 64) {
+                    cn[K] = n; cm[K] = RANK[r]; K++;
+                }
+        if (!K) return false;
+        int i = (int)(rnd() % (unsigned)K);
+        *pn = cn[i]; *pm = cm[i];
+        return true;
+    }
     for (int n = 1; n <= 5 * d; n++) {
         int r0 = 0;
         if (last_n > 0 && n < last_n) continue;         /* 全序中已整体越过 */
@@ -942,7 +980,10 @@ static int build_loop(int d, pseq *s)
         F->pre_c_cnt = s->cnt;             /* C 行写入前标记（子层失败时撤销到此处） */
         F->pre_sym = nsyms;
         F->pre_axle = F->cur;              /* 轴快照（撤销时与 C 行一并回退） */
-        /* sym 候选记录（对照 rv CheckCondition cond 数组语义） */
+        /* sym 候选记录（对照 rv CheckCondition cond 数组语义）：
+         * 记录须发生在本行条件写入 cond[depth] 之前（rv 同序，读旧槽位）；
+         * src_uid 在 seq_add 之后回填（uid 由 seq_add 分配）。 */
+        bool sym_recorded = false;
         {
             bool good = true;
             for (int i = 0; i <= F->depth; i++)
@@ -950,7 +991,8 @@ static int build_loop(int d, pseq *s)
             if (good && nsyms < (int)(sizeof(syms) / sizeof(syms[0]))) {
                 sym_entry *E = &syms[nsyms++];
                 E->src_level = F->depth;
-                E->src_uid = 0;   /* 源 C 行的 uid 在 seq_add 后回填 */
+                E->src_uid = 0;   /* seq_add 后回填 */
+                sym_recorded = true;
                 E->T.nolines = F->depth + 1;
                 E->T.number = 0;
                 E->T.value = 1;
@@ -972,8 +1014,7 @@ static int build_loop(int d, pseq *s)
         cond_m[F->depth + 1] = 0;
         pline l = { .lvl = F->depth, .kind = K_C, .n = n, .m = m };
         seq_add(s, l);                      /* C 行不单独 fight（pick 保证兼容） */
-        if (nsyms > 0 && syms[nsyms - 1].src_uid == 0)
-            syms[nsyms - 1].src_uid = l.uid;   /* 回填刚记录的源 uid */
+        if (sym_recorded) syms[nsyms - 1].src_uid = l.uid;
         axle AP = apply_c(&F->cur, n, m);
         F->cur = apply_neg(&F->cur, n, m);
         /* 链推进到新轴（¬c）：三类叶对新轴须重新可用——呈现的终局处置
