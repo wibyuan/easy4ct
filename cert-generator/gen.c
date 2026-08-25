@@ -214,6 +214,7 @@ static const int RANK[8] = {6, 7, 8, 9, -5, -6, -7, -8};
 static const int RANK_NF[8] = {-5, -6, -7, -8, 6, 7, 8, 9};
 static int majorm_on = -1;   /* GEN_MAJORM 门控：秩为主序（先横后纵，消同顶点连升） */
 static int negfirst_on = -1; /* GEN_NEGFIRST 门控：MAJORM 下负轮前置 */
+static int hubpos_on = -1;   /* GEN_HUBPOS 门控：帽位（n>d）正优先（+6 先行） */
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -263,7 +264,15 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
          * 4294/5737）——低档位靠负分裂把小度数情形尽早关掉。我方 majorm9
          * 负条件 35/20203≈0，叶子数翻倍（3138 vs 1404）。 */
         if (negfirst_on < 0) negfirst_on = getenv("GEN_NEGFIRST") != NULL;
+        /* GEN_HUBPOS：帽位符号反转（正优先）。证据（cmp-axles/cmp-present d9
+         * 叶链条件去向对拍）：RSST 帽位以正条件为主（+6×498 vs −5×258，
+         * "大帽"区域被富覆盖毂盖立即闭合），我方帽负界 −5×7027 占全部条件
+         * 43%——残余自由轮辐单侧开导致总括毂盖失效后的帽磨爆炸。轮辐/扇
+         * 秩序不变；仅 n>d 的帽位改用 RANK（+6 正优先）。 */
+        if (hubpos_on < 0) hubpos_on = getenv("GEN_HUBPOS") != NULL;
         const int *RK = negfirst_on ? RANK_NF : RANK;
+        if (hubpos_on && negfirst_on && n > d)
+            RK = RANK;                                   /* 帽位：+6 正优先 */
         int sr = 0, n0 = 1;
         if (last_n > 0 && last_m != 0) {
             while (sr < 8 && RK[sr] != last_m) sr++;
