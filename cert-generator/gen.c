@@ -695,9 +695,18 @@ static int probe_line(int d, pseq *s, const pline *l, const axle *A,
         }
     } else if (l->kind == K_S) {
         g_rej_sym++;
-        if (getenv("GEN_DBG") && g_rej_sym <= 15)
+        if (getenv("GEN_DBG") && g_rej_sym <= 15) {
             fprintf(stderr, "SJ line=%d k=%d e=%d srclvl=%d hint=%.70s\n",
                     s->cnt + 2 - 1, l->sk, l->se, l->sl, hint);
+            char pf[640], af[640];
+            snprintf(pf, sizeof(pf), "%s/sfail-%ld.present", canddir, g_rej_sym);
+            snprintf(af, sizeof(af), "%s/sfail-%ld.axle", canddir, g_rej_sym);
+            FILE *C = fopen(cand, "r"), *O = fopen(pf, "w");
+            if (C && O) { int ch; while ((ch = fgetc(C)) != EOF) fputc(ch, O); }
+            if (C) fclose(C);
+            if (O) fclose(O);
+            write_axle_file(A, af);
+        }
     }
     else if (l->kind == K_R) g_rej_red++;
     if (N < s->cnt + 2) { tr("probe-rej", -1, s->cnt - 1, l->kind, l->lvl); s->cnt--; return 0; }
@@ -722,7 +731,7 @@ static int build_loop(int d, pseq *s)
     stk2[0].sym_mark = 0;
 
     char cand[512], hint[1024];
-    snprintf(cand, sizeof(cand), "%s/pgen-%d", canddir, d);
+    snprintf(cand, sizeof(cand), "%s/pgen-%d%s", canddir, d, SCR);
 
     while (top >= 0) {
         frame *F = &stk2[top];
@@ -993,7 +1002,7 @@ int main(int argc, char **argv)
         pseq S = {0};
         if (build_loop(d, &S)) {
             char finalcand[512];
-            snprintf(finalcand, sizeof(finalcand), "%s/pgen-%d", canddir, d);
+            snprintf(finalcand, sizeof(finalcand), "%s/pgen-%d%s", canddir, d, SCR);
             if (final_acceptance(finalcand) != 0) {
                 printf("FOUND-REJECTED-BY-ORIGINAL d=%d：verify_rv 通过但原版 discharge 拒绝"
                        "——对抗库语义分歧事故，非搜索失败，如实上报\n", d);
