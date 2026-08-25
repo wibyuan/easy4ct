@@ -24,6 +24,8 @@ out-sym*/
 out-fix*/
 out-seed*/
 out-rseek*/
+out-neghub*/
+out-majorm*/
 *-run*.log
 /cert-generator/found/*.log
 /cert-generator/test-hubcap
