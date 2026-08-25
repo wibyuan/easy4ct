@@ -224,6 +224,7 @@ static int majorm_on = -1;   /* GEN_MAJORM 门控：秩为主序（先横后纵�
 static int negfirst_on = -1; /* GEN_NEGFIRST 门控：MAJORM 下负轮前置 */
 static int negbase_on = -1;  /* GEN_NEGBASE 门控：负基座+正逃逸秩序 */
 static int negesc_on = -1;   /* GEN_NEGESC 门控：负基座+强正逃逸秩序 */
+static int sbase_on = -1;    /* GEN_SBASE 门控：轮内顶点序 轮辐→帽→扇 */
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -274,19 +275,39 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
         if (negfirst_on < 0) negfirst_on = getenv("GEN_NEGFIRST") != NULL;
         if (negbase_on < 0) negbase_on = getenv("GEN_NEGBASE") != NULL;
         if (negesc_on < 0) negesc_on = getenv("GEN_NEGESC") != NULL;
+        if (sbase_on < 0) sbase_on = getenv("GEN_SBASE") != NULL;
         const int *RK = RANK;
         if (negesc_on) RK = RANK_NE;
         else if (negbase_on) RK = RANK_NB;
         else if (negfirst_on) RK = RANK_NF;
+        /* GEN_SBASE：轮内顶点序改为 轮辐→帽→扇（各自升序）。证据：RSST d9
+         * 叶链前5位全轮辐占 52%（我方 34%）、第5位仍在轮辐 58% vs 39%——
+         * 负基座是纯轮辐横铺，帽/扇负条件殿后出现。 */
+        int P[64], np = 0;
+        if (sbase_on && 5 * d < 64) {
+            for (int i = 1; i <= d; i++) P[np++] = i;
+            for (int i = d + 1; i <= 2 * d; i++) P[np++] = i;
+            for (int i = 2 * d + 1; i <= 5 * d; i++) P[np++] = i;
+        }
         int sr = 0, n0 = 1;
         if (last_n > 0 && last_m != 0) {
             while (sr < 8 && RK[sr] != last_m) sr++;
             if (sr == 8) return false;                   /* 上次 m 不在秩表：异常 */
             n0 = last_n + 1;                             /* 同秩内严格其后 */
         }
-        for (int r = sr; r < 8; r++)
-            for (int n = (r == sr ? n0 : 1); n <= 5 * d; n++)
-                if (cond_feasible(A, n, RK[r])) { *pn = n; *pm = RK[r]; return true; }
+        for (int r = sr; r < 8; r++) {
+            if (np) {
+                int t0 = 0;
+                if (r == sr && last_n > 0 && last_m != 0)
+                    for (int q = 0; q < np; q++)
+                        if (P[q] == last_n) { t0 = q + 1; break; }
+                for (int t = t0; t < np; t++)
+                    if (cond_feasible(A, P[t], RK[r])) { *pn = P[t]; *pm = RK[r]; return true; }
+            } else {
+                for (int n = (r == sr ? n0 : 1); n <= 5 * d; n++)
+                    if (cond_feasible(A, n, RK[r])) { *pn = n; *pm = RK[r]; return true; }
+            }
+        }
         return false;
     }
     for (int n = 1; n <= 5 * d; n++) {
