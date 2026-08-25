@@ -226,6 +226,7 @@ static int negbase_on = -1;  /* GEN_NEGBASE 门控：负基座+正逃逸秩序 *
 static int negesc_on = -1;   /* GEN_NEGESC 门控：负基座+强正逃逸秩序 */
 static int sbase_on = -1;    /* GEN_SBASE 门控：轮内顶点序 轮辐→帽→扇 */
 static int ndesc_on = -1;    /* GEN_NDESC 门控：轮内顶点降序 */
+static int compound_on = -1; /* GEN_COMPOUND 门控：复合轮次表（RSST d9 语法） */
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -273,6 +274,42 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
          * d=11/10 负条件占 27-29%，d=9 骤升至 79%（R 尾负 300/301，H 链内
          * 4294/5737）——低档位靠负分裂把小度数情形尽早关掉。我方 majorm9
          * 负条件 35/20203≈0，叶子数翻倍（3138 vs 1404）。 */
+        /* GEN_COMPOUND：复合轮次表。RSST d9 根对拍语法：轮辐 −5 基座 →
+         * 强正逃逸(+7/+8/+9) → 帽/扇 −5 → 深负精化(−6/−7/−8) → 弱 +6。
+         * 此前变体都无法表达"同一 m 分属不同位置类轮次"：
+         *   E7 NEGESC=逃逸在全体 −5 之后；E8 SBASE=只调轮内顶点序。 */
+        if (compound_on < 0) compound_on = getenv("GEN_COMPOUND") != NULL;
+        if (compound_on) {
+            static const int CM[9] = {-5, 7, 8, 9, -5, -6, -7, -8, 6};
+            static const int CC[9] = { 1, 7, 7, 7,  6,  7,  7,  7, 7};
+            int lo0[9], hi0[9];
+            for (int q = 0; q < 9; q++) {
+                if (CC[q] == 1)      { lo0[q] = 1;         hi0[q] = d; }
+                else if (CC[q] == 2) { lo0[q] = d + 1;     hi0[q] = 2 * d; }
+                else if (CC[q] == 3) { lo0[q] = 2 * d + 1; hi0[q] = 5 * d; }
+                else if (CC[q] == 6) { lo0[q] = d + 1;     hi0[q] = 5 * d; }
+                else                 { lo0[q] = 1;         hi0[q] = 5 * d; }
+            }
+            int cr = 0;
+            if (last_n > 0 && last_m != 0) {
+                int lc = last_n <= d ? 1 : (last_n <= 2 * d ? 2 : 3);
+                int found = 0;
+                for (int q = 8; q >= 0 && !found; q--)
+                    if (CM[q] == last_m && last_n >= lo0[q] && last_n <= hi0[q]) {
+                        cr = q; found = 1;
+                    }
+                if (!found) return false;            /* 上次不在轮次表：异常 */
+            }
+            for (int q = cr; q < 9; q++) {
+                int st = lo0[q];
+                if (q == cr && last_n > 0 && last_m != 0)
+                    st = (last_n >= lo0[q] && last_n <= hi0[q]) ? last_n + 1
+                                                                : hi0[q] + 1;
+                for (int n = st; n <= hi0[q]; n++)
+                    if (cond_feasible(A, n, CM[q])) { *pn = n; *pm = CM[q]; return true; }
+            }
+            return false;
+        }
         if (negfirst_on < 0) negfirst_on = getenv("GEN_NEGFIRST") != NULL;
         if (negbase_on < 0) negbase_on = getenv("GEN_NEGBASE") != NULL;
         if (negesc_on < 0) negesc_on = getenv("GEN_NEGESC") != NULL;
