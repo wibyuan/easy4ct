@@ -212,21 +212,8 @@ static bool cond_feasible(const axle *A, int n, int m)
  * 同一 (n,m) 在同链上不可复选（收紧后立即失可行）。 */
 static const int RANK[8] = {6, 7, 8, 9, -5, -6, -7, -8};
 static const int RANK_NF[8] = {-5, -6, -7, -8, 6, 7, 8, 9};
-/* GEN_NEGBASE：负基座+正逃逸（RSST d9 链符号模式实测 ----+/-----+/----++：
- * −5 横向铺开后，单顶点 +7/+8/+9 正逃逸即被毂盖吃掉；深负 −6..−8 殿后） */
-static const int RANK_NB[8] = {-5, 6, 7, 8, 9, -6, -7, -8};
-/* GEN_NEGESC：负基座+强正逃逸（E6 教训：整块正轮插在 −6 前会饿死全小 R 路
- * 径；且 RSST 逃逸集中于 +7/+8/+9——d9 实测其 +8/+9=209 个而我方 6/0）。
- * 秩序 = −5 基座 → 强逃逸 → 深负精化 → 弱 +6 垫底 */
-static const int RANK_NE[8] = {-5, 7, 8, 9, -6, -7, -8, 6};
-static int neghub_on = -1;   /* GEN_NEGHUB 门控：帽/扇位（n>d）负条件优先秩序 */
 static int majorm_on = -1;   /* GEN_MAJORM 门控：秩为主序（先横后纵，消同顶点连升） */
 static int negfirst_on = -1; /* GEN_NEGFIRST 门控：MAJORM 下负轮前置 */
-static int negbase_on = -1;  /* GEN_NEGBASE 门控：负基座+正逃逸秩序 */
-static int negesc_on = -1;   /* GEN_NEGESC 门控：负基座+强正逃逸秩序 */
-static int sbase_on = -1;    /* GEN_SBASE 门控：轮内顶点序 轮辐→帽→扇 */
-static int ndesc_on = -1;    /* GEN_NDESC 门控：轮内顶点降序 */
-static int compound_on = -1; /* GEN_COMPOUND 门控：复合轮次表（RSST d9 语法） */
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -275,120 +262,34 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
          * d=11/10 负条件占 27-29%，d=9 骤升至 79%（R 尾负 300/301，H 链内
          * 4294/5737）——低档位靠负分裂把小度数情形尽早关掉。我方 majorm9
          * 负条件 35/20203≈0，叶子数翻倍（3138 vs 1404）。 */
-        /* GEN_COMPOUND：复合轮次表。RSST d9 根对拍语法：轮辐 −5 基座 →
-         * 强正逃逸(+7/+8/+9) → 帽/扇 −5 → 深负精化(−6/−7/−8) → 弱 +6。
-         * 此前变体都无法表达"同一 m 分属不同位置类轮次"：
-         *   E7 NEGESC=逃逸在全体 −5 之后；E8 SBASE=只调轮内顶点序。 */
-        if (compound_on < 0) compound_on = getenv("GEN_COMPOUND") != NULL;
-        if (compound_on) {
-            static const int CM[9] = {-5, 7, 8, 9, -5, -6, -7, -8, 6};
-            static const int CC[9] = { 1, 7, 7, 7,  6,  7,  7,  7, 7};
-            int lo0[9], hi0[9];
-            for (int q = 0; q < 9; q++) {
-                if (CC[q] == 1)      { lo0[q] = 1;         hi0[q] = d; }
-                else if (CC[q] == 2) { lo0[q] = d + 1;     hi0[q] = 2 * d; }
-                else if (CC[q] == 3) { lo0[q] = 2 * d + 1; hi0[q] = 5 * d; }
-                else if (CC[q] == 6) { lo0[q] = d + 1;     hi0[q] = 5 * d; }
-                else                 { lo0[q] = 1;         hi0[q] = 5 * d; }
-            }
-            int cr = 0;
-            if (last_n > 0 && last_m != 0) {
-                int found = 0;
-                for (int q = 8; q >= 0 && !found; q--)
-                    if (CM[q] == last_m && last_n >= lo0[q] && last_n <= hi0[q]) {
-                        cr = q; found = 1;
-                    }
-                if (!found) return false;            /* 上次不在轮次表：异常 */
-            }
-            for (int q = cr; q < 9; q++) {
-                int st = lo0[q];
-                if (q == cr && last_n > 0 && last_m != 0)
-                    st = (last_n >= lo0[q] && last_n <= hi0[q]) ? last_n + 1
-                                                                : hi0[q] + 1;
-                for (int n = st; n <= hi0[q]; n++)
-                    if (cond_feasible(A, n, CM[q])) {
-                        if (skip > 0) { skip--; continue; }
-                        *pn = n; *pm = CM[q]; return true;
-                    }
-            }
-            return false;
-        }
         if (negfirst_on < 0) negfirst_on = getenv("GEN_NEGFIRST") != NULL;
-        if (negbase_on < 0) negbase_on = getenv("GEN_NEGBASE") != NULL;
-        if (negesc_on < 0) negesc_on = getenv("GEN_NEGESC") != NULL;
-        if (sbase_on < 0) sbase_on = getenv("GEN_SBASE") != NULL;
-        const int *RK = RANK;
-        if (negesc_on) RK = RANK_NE;
-        else if (negbase_on) RK = RANK_NB;
-        else if (negfirst_on) RK = RANK_NF;
-        /* GEN_SBASE：轮内顶点序改为 轮辐→帽→扇（各自升序）。证据：RSST d9
-         * 叶链前5位全轮辐占 52%（我方 34%）、第5位仍在轮辐 58% vs 39%——
-         * 负基座是纯轮辐横铺，帽/扇负条件殿后出现。 */
-        int P[64], np = 0;
-        if (sbase_on && 5 * d < 64) {
-            for (int i = 1; i <= d; i++) P[np++] = i;
-            for (int i = d + 1; i <= 2 * d; i++) P[np++] = i;
-            for (int i = 2 * d + 1; i <= 5 * d; i++) P[np++] = i;
-        }
-        /* GEN_NDESC：轮内顶点降序。证据：RSST 两档根基座都从高位轮辐降序锚定
-         * （d9: S9,S8,S7,S6,S5；d10: S10..S5），我方升序；规则/构型沿环的取向
-         * 未必 σ 对称，方向可能是可见的最后结构差。 */
-        if (ndesc_on && !np && 5 * d < 64) {
-            for (int i = 5 * d; i >= 1; i--) P[np++] = i;
-        }
+        const int *RK = negfirst_on ? RANK_NF : RANK;
         int sr = 0, n0 = 1;
         if (last_n > 0 && last_m != 0) {
             while (sr < 8 && RK[sr] != last_m) sr++;
             if (sr == 8) return false;                   /* 上次 m 不在秩表：异常 */
             n0 = last_n + 1;                             /* 同秩内严格其后 */
         }
-        for (int r = sr; r < 8; r++) {
-            if (np) {
-                int t0 = 0;
-                if (r == sr && last_n > 0 && last_m != 0)
-                    for (int q = 0; q < np; q++)
-                        if (P[q] == last_n) { t0 = q + 1; break; }
-                for (int t = t0; t < np; t++)
-                    if (cond_feasible(A, P[t], RK[r])) {
-                        if (skip > 0) { skip--; continue; }
-                        *pn = P[t]; *pm = RK[r]; return true;
-                    }
-            } else {
-                for (int n = (r == sr ? n0 : 1); n <= 5 * d; n++)
-                    if (cond_feasible(A, n, RK[r])) {
+        for (int r = sr; r < 8; r++)
+            for (int n = (r == sr ? n0 : 1); n <= 5 * d; n++)
+                if (cond_feasible(A, n, RK[r])) {
                     if (skip > 0) { skip--; continue; }
                     *pn = n; *pm = RK[r]; return true;
                 }
-            }
-        }
         return false;
     }
     for (int n = 1; n <= 5 * d; n++) {
         int r0 = 0;
         if (last_n > 0 && n < last_n) continue;         /* 全序中已整体越过 */
-        /* GEN_NEGHUB（帽/扇位负优先秩序）：RSST 的 R 链尾击几乎全部落在
-         * 帽/扇位的负条件（present10 实测 99/103 链尾为负，其中帽扇 76），
-         * 而正 m 秩表把负条件压到每位最后，字典序贪心永远轮不到——这是
-         * R 叶饥饿与呈现赘余的归因。门控默认关闭、旧路径逐字不动。 */
-        const int *ORD = RANK;
-        int NO = 8;
-        int ordv[8], nord = 0;
-        if (neghub_on < 0) neghub_on = getenv("GEN_NEGHUB") != NULL;
-        if (neghub_on && n > d) {
-            for (int r = 0; r < 8; r++) if (RANK[r] < 0) ordv[nord++] = RANK[r];
-            for (int r = 0; r < 8; r++) if (RANK[r] > 0) ordv[nord++] = RANK[r];
-            ORD = ordv;
-            NO = nord;
-        }
         if (n == last_n) {
-            while (r0 < NO && ORD[r0] != last_m) r0++;
-            if (r0 == NO) return false;                  /* 上次 m 不在秩表：异常 */
+            while (r0 < 8 && RANK[r0] != last_m) r0++;
+            if (r0 == 8) return false;                  /* 上次 m 不在秩表：异常 */
             r0++;                                        /* 严格其后 */
         }
-        for (int r = r0; r < NO; r++) {
-            if (cond_feasible(A, n, ORD[r])) {
+        for (int r = r0; r < 8; r++) {
+            if (cond_feasible(A, n, RANK[r])) {
                 if (skip > 0) { skip--; continue; }
-                *pn = n; *pm = ORD[r]; return true;
+                *pn = n; *pm = RANK[r]; return true;
             }
         }
     }
@@ -932,9 +833,15 @@ static int probe_line(int d, pseq *s, const pline *l, const axle *A,
  * C(4,-5)→R、C(2,+8)→H、C(3,+8)→H 先于深分支）。注意：提前打乱原全序，
  * 本模式下搜索不再完备（IMPOSSIBLE 须默认模式复核）；FOUND 正确性不受
  * 影响（每行仍经对抗器逐行验收）。 ── */
-#define CLO_B 48
+#define CLO_B 32
 static int clofirst_on = -1;
 
+/* ── 完整闭包优先（三信号：R + H + S）。
+ * 对前 CLO_B 个候选孩子轴：R 用 --redbatch、全 L_d 矩阵用 --ldsall
+ * （单进程出 K×d² 值）、S 本地扫描；H 判定 = build_hubcap 在预算内找到覆盖。
+ * 任一信号成立即"下一行可立即闭合"。按原相对序取首个命中者（稳定划分）；
+ * 全部矩阵/可约判定预插节点缓存。不完备性仅限门控模式（注释同前）；
+ * FOUND 正确性不受影响。 ── */
 static bool seek_clofirst_child(const axle *A,
                                 const int *last_n, const int *last_m,
                                 int *pn, int *pm)
@@ -942,10 +849,15 @@ static bool seek_clofirst_child(const axle *A,
     if (clofirst_on < 0) clofirst_on = getenv("GEN_CLOFIRST") != NULL;
     if (!clofirst_on || rnd_on > 0) return false;
     int d = A->low[0];
+    if (d > 12) return false;
     static axle ch[CLO_B];
     static int cni[CLO_B], cmi[CLO_B];
-    unsigned char clo[CLO_B];
-    memset(clo, 0, sizeof(clo));
+    static int mtxs[CLO_B][144];           /* 每候选 d*d 的 L_d 矩阵 */
+    unsigned char cloR[CLO_B], cloH[CLO_B], cloS[CLO_B], gotM[CLO_B];
+    memset(cloR, 0, sizeof(cloR));
+    memset(cloH, 0, sizeof(cloH));
+    memset(cloS, 0, sizeof(cloS));
+    memset(gotM, 0, sizeof(gotM));
     int K = 0;
     for (int s = 0; s < CLO_B; s++) {
         int n, m;
@@ -955,55 +867,98 @@ static bool seek_clofirst_child(const axle *A,
         K++;
     }
     if (!K) return false;
+
     /* S 立即可闭合（本地免费） */
     for (int i = 0; i < K; i++)
-        for (int q = 0; q < nsyms && !clo[i]; q++)
-            for (int k = 0; k < d && !clo[i]; k++)
-                for (int e = 0; e < 2 && !clo[i]; e++)
-                    clo[i] = (e ? ReflForced_local(&ch[i], &syms[q].T, k + 1)
+        for (int q = 0; q < nsyms && !cloS[i]; q++)
+            for (int k = 0; k < d && !cloS[i]; k++)
+                for (int e = 0; e < 2 && !cloS[i]; e++)
+                    cloS[i] = (e ? ReflForced_local(&ch[i], &syms[q].T, k + 1)
                                 : OutletForced_local(&ch[i], &syms[q].T, k + 1)) ? 1 : 0;
-    /* R 可约（--redbatch 单次批量） */
-    {
-        char listp[600], af[600], cmd[1200], buf[256];
-        snprintf(listp, sizeof(listp), "%s/_axrc%s", canddir, SCR);
-        FILE *L = fopen(listp, "w");
-        if (L) {
-            int bad = 0;
-            for (int i = 0; i < K && !bad; i++) {
-                snprintf(af, sizeof(af), "%s/_axrq-%d%s", canddir, i, SCR);
-                if (write_axle_file(&ch[i], af) < 0) bad = 1;
-                else fprintf(L, "%s\n", af);
-            }
-            fclose(L);
-            if (!bad) {
-                snprintf(cmd, sizeof(cmd), "%s --redbatch %s", BC_ABS, listp);
-                FILE *Q = popen(cmd, "r");
-                if (Q) {
-                    for (int i = 0; i < K && fgets(buf, sizeof(buf), Q); ) {
-                        int v = -1;
-                        if (sscanf(buf, "RV_RED %d", &v) == 1) {
-                            if (v == 1) {
-                                clo[i] = 1;
-                                mkey ak = axle_sig(&ch[i], 0x24AC1EULL);
-                                qcent *qe = qc_slot(ak);
-                                if (!qe) qe = qc_insert(ak, d);
-                                if (qe) qe->red = 1;
-                            }
-                            i++;
-                        }
-                    }
-                    pclose(Q);
+
+    char listp[600], pf[600], af[600], cmd[1400], buf[512];
+    snprintf(listp, sizeof(listp), "%s/_axrc%s", canddir, SCR);
+    snprintf(pf, sizeof(pf), "%s/_axrp%s", canddir, SCR);
+    int bad = 0;
+    FILE *L = fopen(listp, "w");
+    FILE *P = fopen(pf, "w");
+    if (!L || !P) { if (L) fclose(L); if (P) fclose(P); return false; }
+    for (int i = 0; i < K && !bad; i++) {
+        snprintf(af, sizeof(af), "%s/_axrq-%d%s", canddir, i, SCR);
+        if (write_axle_file(&ch[i], af) < 0) bad = 1;
+        else fprintf(L, "%s\n", af);
+    }
+    for (int i = 1; i <= d && !bad; i++)
+        for (int j = 1; j <= d && !bad; j++)
+            fprintf(P, "%d %d\n", i, j);
+    fclose(L);
+    fclose(P);
+    if (bad) { unlink(listp); unlink(pf); return false; }
+
+    /* R 批量 */
+    snprintf(cmd, sizeof(cmd), "%s --redbatch %s", BC_ABS, listp);
+    FILE *Q = popen(cmd, "r");
+    if (Q) {
+        for (int i = 0; i < K && fgets(buf, sizeof(buf), Q); ) {
+            int v = -9;
+            if (sscanf(buf, "RV_RED %d", &v) == 1) {
+                cloR[i] = (v == 1);
+                if (v == 1) {
+                    mkey ak = axle_sig(&ch[i], 0x24AC1EULL);
+                    qcent *qe = qc_slot(ak);
+                    if (!qe) qe = qc_insert(ak, d);
+                    if (qe) qe->red = 1;
                 }
+                i++;
             }
-            for (int i = 0; i < K; i++) {
-                snprintf(af, sizeof(af), "%s/_axrq-%d%s", canddir, i, SCR);
-                unlink(af);
-            }
-            unlink(listp);
+        }
+        pclose(Q);
+    }
+    /* H 批量（--ldsall：K 轴 × d² 对，输出 RV_LD <k> <v>，行序 = 轴主序+对行主序） */
+    snprintf(cmd, sizeof(cmd), "%s --ldsall %s %s", BC_ABS, listp, pf);
+    Q = popen(cmd, "r");
+    if (Q) {
+        static int cnt[CLO_B];
+        memset(cnt, 0, sizeof(cnt));
+        while (fgets(buf, sizeof(buf), Q)) {
+            int kk, v;
+            if (sscanf(buf, "RV_LD %d %d", &kk, &v) == 2)
+                if (kk >= 0 && kk < K && cnt[kk] < d * d)
+                    mtxs[kk][cnt[kk]++] = v;
+        }
+        pclose(Q);
+        hubcap H;
+        long total;
+        for (int i = 0; i < K; i++) {
+            if (cnt[i] != d * d) continue;
+            gotM[i] = 1;
+            if (build_hubcap(d, mtxs[i], &H, &total) == 0)
+                cloH[i] = 1;
         }
     }
+    for (int i = 0; i < K; i++) {
+        snprintf(af, sizeof(af), "%s/_axrq-%d%s", canddir, i, SCR);
+        unlink(af);
+    }
+    unlink(listp);
+    unlink(pf);
+
     for (int i = 0; i < K; i++)
-        if (clo[i]) { *pn = cni[i]; *pm = cmi[i]; return true; }
+        if (cloR[i] || cloH[i] || cloS[i]) {
+            /* 命中者缓存预插：子帧 R/H 叶免重复查询 */
+            mkey ak = axle_sig(&ch[i], 0x24AC1EULL);
+            qcent *qe = qc_slot(ak);
+            if (!qe) qe = qc_insert(ak, d);
+            if (qe) {
+                if (cloR[i]) qe->red = 1;
+                if (gotM[i]) {
+                    if (!qe->mtx) qe->mtx = malloc(sizeof(int) * (size_t)(d * d));
+                    if (qe->mtx) memcpy(qe->mtx, mtxs[i], sizeof(int) * (size_t)(d * d));
+                }
+            }
+            *pn = cni[i]; *pm = cmi[i];
+            return true;
+        }
     return false;
 }
 
