@@ -21,3 +21,6 @@ out-dbg*/
 /cert-generator/found/*.log
 /cert-generator/test-hubcap
 /cert-generator/gen.c.full
+.opencode/
+/rsst/code/best_skel.txt
+/rsst/code/ref_skel.txt
