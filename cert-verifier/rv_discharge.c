@@ -432,8 +432,23 @@ CheckSymmetry(char *S,	/* input line */
    if (T->nolines != level + 1)
       Error("Level mismatch", lineno);
    if (epsilon == 0) {
-      if (OutletForced(A, T, k + 1) != 1)
+      if (OutletForced(A, T, k + 1) != 1) {
+         /* 失败取证（RV_SYM 门控；默认路径零变化）：
+          * 转储验证器视角的轴与对称源全文，供与生成器侧 sfail.axle 对比 */
+         if (getenv("RV_SYM")) {
+            int q;
+            fprintf(stderr, "RVSYM-FAIL deg=%d k=%d eps=%d nolines=%d num=%d\n",
+                    A->low[0], k, epsilon, T->nolines, T->number);
+            fprintf(stderr, "RVSYM-A:");
+            for (q = 0; q <= 5 * A->low[0]; q++)
+               fprintf(stderr, " %d:[%d,%d]", q, A->low[q], A->upp[q]);
+            fprintf(stderr, "\nRVSYM-T:");
+            for (q = 0; q < T->nolines; q++)
+               fprintf(stderr, " %d:[%d,%d]", T->pos[q], T->low[q], T->upp[q]);
+            fprintf(stderr, "\n");
+         }
 	 Error("Invalid symmetry", lineno);
+      }
    } else {
       if (ReflForced(A, T, k + 1) != 1)
 	 Error("Invalid reflected symmetry", lineno);
