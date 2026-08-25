@@ -587,6 +587,7 @@ static int query_ld_matrix(const axle *A, int d, int *mtx, const char *tmpfile)
  * DFS 回溯会反复重访同一节点；对抗库查询是轴状态的确定函数，
  * 缓存只消除重复子进程开销，不改变任何裁决。 ── */
 #define QC_RED_UNKNOWN (-1)
+#define QC_RED_UNSAFE  (-2)   /* 查询死亡（rv Reduce 爆栈 exit42），按不可约处置 */
 typedef struct {
     uint64_t h1, h2;
     int red;          /* QC_RED_UNKNOWN / 0 / 1 */
@@ -1100,16 +1101,21 @@ static int build_loop(int d, pseq *s)
             if (!qe) qe = qc_insert(ak, d);
         }
 
-        /* --- R 可约叶（权威查询 --reducible；结果按轴签名缓存） --- */
+        /* --- R 可约叶（权威查询 --reducible；结果按轴签名缓存） ---
+         * 查询死亡（rv Reduce 爆 MAXASTACK=5 栈，exit42，d8 实测高频）返回
+         * -1：按轴签名缓存 QC_RED_UNSAFE 哨兵杜绝重复爆栈——同一不安全轴
+         * 只炸一次；语义上等同"不可约"处置（该轴放弃 R 闭合）。 */
         if (!F->r_done) {
             F->r_done = 1;
             int red = ab_no_rpred ? 1 : QC_RED_UNKNOWN;
             if (!ab_no_rpred && qe && qe->red == QC_RED_UNKNOWN) {
                 red = query_reducible(&F->cur, scr("_axr.tmp"));
                 if (red >= 0) qe->red = red;
+                else qe->red = QC_RED_UNSAFE;
             } else if (!ab_no_rpred && qe) {
                 red = qe->red;
             }
+            if (red == QC_RED_UNSAFE) red = 0;
             if (red == 1) {
                 pline l = { .lvl = F->depth, .kind = K_R };
                 int pr = probe_line(d, s, &l, &F->cur, cand, hint, sizeof(hint));
