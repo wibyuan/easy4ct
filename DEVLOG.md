@@ -530,3 +530,26 @@ s_done/r_done 在首次访问锁存，链每推进一条 ¬c 后新轴不再重�
 - 取证基建（RV_SYM/sfail/隔离）在本会话最后才建全，早建可省三轮弯路。
 
 **状态基线（供下会话对照）**：确定性 EXT 主策略 —— d=11：202 probes/349 行 FOUND；d=10：628 probes/1199 行 FOUND；均为双验收（verify.sh PASS）。待办：①S 拒绝真因归因（证据已备）；②随机扰动（9c6479c 待审）与换种子重启的 A/B 裁决；③d=9 重启（被中途中断，此前基线：干净单实例下 S 随深度增长、maxlen 4000+ 未收口）；④d=8、d=7。
+
+## 2026-08-25（续三）：S 拒绝真因归因完成——cond 残值幽灵对称源，已修（f70fae0）
+
+### 取证链（上会话证据就位后一轮定位）
+
+1. **重放拿全转储**：err.log 中 hint 被 `%.70s` 截断，RVSYM-A/T 不全；对 sfail-1.present 以 `RV_SYM=1` 直跑 verify_rv（cwd=rsst/code）复现失败（exit=195=707 mod 256），取得完整 RVSYM-A/T（out-sym10/rsym-r1.log）。
+2. **轴排除**：RVSYM-A 与生成器侧 sfail-1.axle 逐位一致，k/ε/nolines 亦一致 → 分歧面收缩到 T（对称源内容）。
+3. **验证器侧 T 完全解释**：T@706 末条 `[16,6,∞]` 来自行 704 `L8 C 16 6`——rv CheckCondition 在写 cond[lev] **之前**读旧槽记录（同层前一条 C 行）。
+4. **SJT 插桩对拍**（860d4ee）：生成器侧 E.T 末条为 `[17,6,∞]`。首读误判为"本行写后值 (17,7)"（静态推演与实测矛盾）；细看 low=6≠7 方知是**更早一条已被剪掉的 C(17,6)** 的残值。
+5. **根因**：sub_failed/exhaust-cut 剪行时回滚 cnt/syms/axle 却不回滚 cond_n/cond_m。rv 的 cond 只由文件前缀决定 → 残值使生成器把幽灵条件记入对称源：本地 OutletForced 对 `[17,…]` 放行、验证器按文件读 `[16,…]` 对 A[16]=[5,5] 拒绝 → Invalid symmetry ×29；反向则 good 判定分叉（生成器 true / 验证器 false）→ No symmetry as requested ×3。两类拒绝同一根因。
+
+### 修复（f70fae0）
+
+frame 增 pre_cn/pre_cm（每条 C 写入前快照，供 sub_failed 恢复）与 cn0/cm0（入栈时刻快照，供 exhaust-cut 恢复）；恢复点与 cnt/syms/axle 回滚同点同步。与 854fc3a（轴快照）、200378d（叶游标重置）同族教训第三次出现：**内部状态必须与文件前缀严格同步，剪了文件就要剪状态**。
+
+### 复测（GEN_EXT 单实例，run.sh 启动，verify.sh 双验收 PASS）
+
+| d | 修复前 | 修复后 |
+|---|---|---|
+| 11 | 202 probes/349 行/S=28 | 174 probes/349 行/**S=0** |
+| 10 | 628 probes/1199 行/S=29(+No-sym×3) | 599 probes/1199 行/**S=0** |
+
+行数持平、probe 数下降（废 probe 消失）。DEVLOG 2026-08-25（续二）待办①完成；②随机扰动 A/B、③d=9 重启、④d=8/7 待续。
