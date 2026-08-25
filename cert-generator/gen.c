@@ -211,8 +211,10 @@ static bool cond_feasible(const axle *A, int n, int m)
  * 换成"分布上的成功率"。终止性不受影响：每次施加 ¬c 单调收紧一个界，
  * 同一 (n,m) 在同链上不可复选（收紧后立即失可行）。 */
 static const int RANK[8] = {6, 7, 8, 9, -5, -6, -7, -8};
+static const int RANK_NF[8] = {-5, -6, -7, -8, 6, 7, 8, 9};
 static int neghub_on = -1;   /* GEN_NEGHUB 门控：帽/扇位（n>d）负条件优先秩序 */
 static int majorm_on = -1;   /* GEN_MAJORM 门控：秩为主序（先横后纵，消同顶点连升） */
+static int negfirst_on = -1; /* GEN_NEGFIRST 门控：MAJORM 下负轮前置 */
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -256,15 +258,21 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
      * 全序解析；终止性论证不变（每步 ¬c 单调收紧、全序严格前进）。 */
     if (majorm_on < 0) majorm_on = getenv("GEN_MAJORM") != NULL;
     if (majorm_on) {
+        /* GEN_NEGFIRST：负轮前置。证据（cmp-present，RSST 自家语法随度数换挡）：
+         * d=11/10 负条件占 27-29%，d=9 骤升至 79%（R 尾负 300/301，H 链内
+         * 4294/5737）——低档位靠负分裂把小度数情形尽早关掉。我方 majorm9
+         * 负条件 35/20203≈0，叶子数翻倍（3138 vs 1404）。 */
+        if (negfirst_on < 0) negfirst_on = getenv("GEN_NEGFIRST") != NULL;
+        const int *RK = negfirst_on ? RANK_NF : RANK;
         int sr = 0, n0 = 1;
         if (last_n > 0 && last_m != 0) {
-            while (sr < 8 && RANK[sr] != last_m) sr++;
+            while (sr < 8 && RK[sr] != last_m) sr++;
             if (sr == 8) return false;                   /* 上次 m 不在秩表：异常 */
             n0 = last_n + 1;                             /* 同秩内严格其后 */
         }
         for (int r = sr; r < 8; r++)
             for (int n = (r == sr ? n0 : 1); n <= 5 * d; n++)
-                if (cond_feasible(A, n, RANK[r])) { *pn = n; *pm = RANK[r]; return true; }
+                if (cond_feasible(A, n, RK[r])) { *pn = n; *pm = RK[r]; return true; }
         return false;
     }
     for (int n = 1; n <= 5 * d; n++) {
