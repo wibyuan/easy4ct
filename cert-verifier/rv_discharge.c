@@ -14,6 +14,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <setjmp.h>
 
 /* constants */
 #define VERTS      27	/* max number of vertices in a free completion + 1 */
@@ -594,6 +595,15 @@ Verifies (H1).  Returns 1 on success (inequality holds, or reducibility
 applies), 0 when the bound is violated (caller decides how to report).
 The two "Unexpected error" paths keep the original Error() behaviour.
 *************************************************************************/
+/* ── 安全 L_d 模式（--ldsbatch，查询侧 API）：rv_lds_on 置位时 CheckBound
+ * 的 Reduce 回退分支改为 longjmp 干净放弃——该 (轴,对) 判为未知（RV_LD -1），
+ * 查询进程不再因回退内部 Reduce 爆 MAXASTACK 栈而整体死亡。
+ * 背景：d8 探索期 ldbatch 批量死亡（17k+ 次 exit42）；可判定对的值与此处
+ * 无关——本模式只截断不可判定对、不改变任何可判定对的值；验证路径
+ * （present 文件 R/H 行）不经过 CheckBound，默认 rv_lds_on=0 零变化。 ── */
+static jmp_buf rv_lds_env;
+static int rv_lds_on = 0;
+
 int
 CheckBound(tp_axle *A, tp_posout posout[], int s[],
 	   int maxch, int pos, int depth, int lineno, int print)
@@ -651,6 +661,8 @@ CheckBound(tp_axle *A, tp_posout posout[], int s[],
    }
    /* check reducibility */
    if (forcedch > maxch) {
+      if (rv_lds_on)
+	 longjmp(rv_lds_env, 1);	/* 安全模式：回退不可用，该对记未知 */
       if (Reduce(A, lineno, print >= PRTALL ? 1 : 0) != 1)
 	 return (0);	/* decoupled API: caller reports the failure */
       if (print >= PRTPAI && print < PRTALL)
@@ -2120,6 +2132,100 @@ rv_redbatch_main(int ac, char *av[])
    return (0);
 }
 
+/* ── 安全批量 L_d 查询入口（--ldsbatch <axlefile> <pairs>）：同 --ldbatch，
+ * 但每对的 CheckBound 在 rv_lds_on 下运行——Reduce 回退触发即 longjmp 放弃，
+ * 该对输出 "RV_LD -1"（未知），进程存活继续后续对。
+ * 语义：非 -1 的值与 --ldbatch 完全一致；-1 = 该对在本模式下不可判定。 ── */
+static int
+rv_ldsbatch_main(int ac, char *av[])
+{
+   tp_axle A;
+   tp_axle *triv;
+   tp_posout posout[2 * MAXOUTLETS];
+   int s[2 * MAXOUTLETS + 1];
+   int deg, i, j, lo, hi;
+   FILE *P;
+
+   if (ac < 2) {
+      (void) fprintf(stderr,
+         "usage: verify_rv --ldsbatch <axlefile> <pairs>\n");
+      return (2);
+   }
+   deg = read_axle_file(av[0], &A);
+
+   triv = (tp_axle *) malloc((MAXLEV + 1) * sizeof(tp_axle));
+   if (triv == NULL) {
+      fflush(stdout);
+      (void) fprintf(stderr, "By far not enough memory\n");
+      exit(26);
+   }
+   triv->low[0] = triv->upp[0] = deg;
+   for (i = 1; i <= 5 * deg; i++) {
+      triv->low[i] = 5;
+      triv->upp[i] = INFTY;
+   }
+   CheckHubcap(triv, NULL, 0, 0);
+   Reduce(NULL, 0, 0);
+
+   P = fopen(av[1], "r");
+   if (P == NULL) {
+      fflush(stdout);
+      (void) fprintf(stderr, "Unable to open file %s for reading\n", av[1]);
+      exit(51);
+   }
+   char line[MAXSTR];
+   while (fgets(line, sizeof(line), P) != NULL) {
+      int x, y;
+      if (sscanf(line, "%d %d", &x, &y) != 2)
+	 continue;
+      if (x < 1 || x > deg || y < 1 || y > deg) {
+	 (void) printf("RV_LD -1\n");
+	 continue;
+      }
+      for (j = 0; j < nouts; j++) {
+	 posout[j].T = &outlet[j];
+	 posout[j].x = x;
+	 s[j] = 0;
+      }
+      if (x != y)
+	 for (; j < 2 * nouts; j++) {
+	    posout[j].T = &outlet[j - nouts];
+	    posout[j].x = y;
+	    s[j] = 0;
+	 }
+      s[j] = 99;
+
+      lo = 0;
+      hi = 4 * nouts + 4;
+      int dead = 0;
+      while (lo < hi && !dead) {
+	 int mid = (lo + hi) / 2;
+	 int ok;
+	 if (setjmp(rv_lds_env)) {
+	    dead = 1;		/* 回退被禁：该对未知 */
+	    break;
+	 }
+	 rv_lds_on = 1;
+	 ok = CheckBound(&A, posout, s, mid, 0, 0, 0, 0);
+	 rv_lds_on = 0;
+	 int k;
+	 for (k = 0; s[k] != 99; k++)
+	    s[k] = 0;
+	 if (ok)
+	    hi = mid;
+	 else
+	    lo = mid + 1;
+      }
+      rv_lds_on = 0;
+      if (dead)
+	 (void) printf("RV_LD -1\n");
+      else
+	 (void) printf("RV_LD %d\n", lo);
+   }
+   (void) fclose(P);
+   return (0);
+}
+
 /* ── 外部壳：--query/--reducible 分发到查询入口，其余走原版 main 语义 ── */
 int
 main(int ac, char *av[])
@@ -2128,6 +2234,8 @@ main(int ac, char *av[])
       return (rv_query_main(ac - 2, av + 2));
    if (ac >= 2 && strcmp(av[1], "--ldbatch") == 0)
       return (rv_ldbatch_main(ac - 2, av + 2));
+   if (ac >= 2 && strcmp(av[1], "--ldsbatch") == 0)
+      return (rv_ldsbatch_main(ac - 2, av + 2));
    if (ac >= 2 && strcmp(av[1], "--reducible") == 0)
       return (rv_reducible_main(ac - 2, av + 2));
    if (ac >= 2 && strcmp(av[1], "--redbatch") == 0)
