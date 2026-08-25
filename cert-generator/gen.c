@@ -212,6 +212,7 @@ static bool cond_feasible(const axle *A, int n, int m)
  * 同一 (n,m) 在同链上不可复选（收紧后立即失可行）。 */
 static const int RANK[8] = {6, 7, 8, 9, -5, -6, -7, -8};
 static int neghub_on = -1;   /* GEN_NEGHUB 门控：帽/扇位（n>d）负条件优先秩序 */
+static int majorm_on = -1;   /* GEN_MAJORM 门控：秩为主序（先横后纵，消同顶点连升） */
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -247,6 +248,24 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
         int i = (int)(rnd() % (unsigned)K);
         *pn = cn[i]; *pm = cm[i];
         return true;
+    }
+    /* GEN_MAJORM（秩为主序）：先整轮 +6 扫全部顶点，再 +7 轮……负条件殿后。
+     * 对照 RSST 链骨架（present10 根链 C10..C5 各一击 +6 横向铺开，L3 即分叉
+     * 爆发）：n 为主序会让子帧游标在同顶点上连升（实测我方根链 C1+6,+7,+8,+9
+     * 烧四层才开始横向），树深爆涨、分支迟发。游标"严格其后"按 (秩,顶点)
+     * 全序解析；终止性论证不变（每步 ¬c 单调收紧、全序严格前进）。 */
+    if (majorm_on < 0) majorm_on = getenv("GEN_MAJORM") != NULL;
+    if (majorm_on) {
+        int sr = 0, n0 = 1;
+        if (last_n > 0 && last_m != 0) {
+            while (sr < 8 && RANK[sr] != last_m) sr++;
+            if (sr == 8) return false;                   /* 上次 m 不在秩表：异常 */
+            n0 = last_n + 1;                             /* 同秩内严格其后 */
+        }
+        for (int r = sr; r < 8; r++)
+            for (int n = (r == sr ? n0 : 1); n <= 5 * d; n++)
+                if (cond_feasible(A, n, RANK[r])) { *pn = n; *pm = RANK[r]; return true; }
+        return false;
     }
     for (int n = 1; n <= 5 * d; n++) {
         int r0 = 0;
