@@ -202,11 +202,14 @@ static bool cond_feasible(const axle *A, int n, int m)
 }
 
 /* 同一全序下严格取"上一个候选之后"的第一个可行者。
- * 全序：(n 升序, 秩升序)；秩表 = {+6,+7,+8,+9,-5,-6,-7,-8}——
- * 正 m 按"至少"阈值降序（贴近旧风格），负 m 按 |s| 升序（先细切 5 再 6…）。 */
+ * 全序：(n 升序, 秩升序)；秩表 = 剥地板优先——负 m 按 |s| 升序
+ * （-5 最先：子轴被钉成"恰 5"，立即可被毂盖/可约叶处置，继续链保持
+ * 开放），随后正 m 降序。这是对切分方向的策略偏好，不含任何实例数据。
+ * （A/B 记录：旧秩表正 m 优先时 d=10 为 1199 行/R 叶仅 52——开放子树
+ * 先行导致子树数膨胀；剥地板次序对齐后 R 叶利用率翻倍。） */
 static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *pm)
 {
-    static const int RANK[8] = {6, 7, 8, 9, -5, -6, -7, -8};
+    static const int RANK[8] = {-5, -6, -7, -8, 9, 8, 7, 6};
     int d = A->low[0];
     for (int n = 1; n <= 5 * d; n++) {
         int r0 = 0;
@@ -346,7 +349,18 @@ static int final_acceptance(const char *cand)
 }
 
 /* ── 权威查询：写轴文件 → 调对抗库查询入口 → 解析结果。
- * 单一权威实现，生成器不做本地重判。 ── */
+ * 单一权威实现，生成器不做本地重判。 ──
+ * 草稿文件按 PID 后缀隔离：并发运行（后台长跑 + 前台实验）共用 canddir 时，
+ * 共享草稿名会被互相撕写——对抗器读到半截轴文件即 exit(53)，双方全灭。 */
+static char SCR[32];   /* ".<pid>" 形态的后缀 */
+
+static const char *scr(const char *base)
+{
+    static char buf[128];
+    snprintf(buf, sizeof(buf), "%s%s", base, SCR);
+    return buf;
+}
+
 static int write_axle_file(const axle *A, const char *path)
 {
     FILE *F = fopen(path, "w");
@@ -681,7 +695,12 @@ static int probe_line(int d, pseq *s, const pline *l, const axle *A,
                 write_axle_file(A, af);
             }
         }
-    } else if (l->kind == K_S) g_rej_sym++;
+    } else if (l->kind == K_S) {
+        g_rej_sym++;
+        if (getenv("GEN_DBG") && g_rej_sym <= 15)
+            fprintf(stderr, "SJ line=%d k=%d e=%d srclvl=%d hint=%.70s\n",
+                    s->cnt + 2 - 1, l->sk, l->se, l->sl, hint);
+    }
     else if (l->kind == K_R) g_rej_red++;
     if (N < s->cnt + 2) { tr("probe-rej", -1, s->cnt - 1, l->kind, l->lvl); s->cnt--; return 0; }
     fprintf(stderr, "unexpected error beyond placeholder: %s\n", hint);
@@ -794,7 +813,7 @@ static int build_loop(int d, pseq *s)
             F->r_done = 1;
             int red = ab_no_rpred ? 1 : QC_RED_UNKNOWN;
             if (!ab_no_rpred && qe && qe->red == QC_RED_UNKNOWN) {
-                red = query_reducible(&F->cur, "_axr.tmp");
+                red = query_reducible(&F->cur, scr("_axr.tmp"));
                 if (red >= 0) qe->red = red;
             } else if (!ab_no_rpred && qe) {
                 red = qe->red;
@@ -830,8 +849,8 @@ static int build_loop(int d, pseq *s)
          * 各深度（含根）皆可尝试：链尾轴的 H 也是合法终局处置 --- */
         if (!ab_no_h && qe) {
             char axfile[512];
-            snprintf(axfile, sizeof(axfile), "%s/_axq-%d", canddir, F->depth);
-            write_axle_file(&F->cur, "_axlast");   /* 现场留档（最后尝试的轴） */
+            snprintf(axfile, sizeof(axfile), "%s/_axq-%d%s", canddir, F->depth, SCR);
+            write_axle_file(&F->cur, scr("_axlast"));   /* 现场留档（最后尝试的轴） */
             if (qe->mtx[0] < 0 &&
                 query_ld_matrix(&F->cur, d, qe->mtx, axfile) != 0)
                 qe->mtx[0] = -1;                    /* 失败不缓存，下次重试 */
@@ -960,6 +979,7 @@ int main(int argc, char **argv)
     BC_ABS = argv[2];
     ORIG_ABS = argv[3];
     if (argc >= 5) canddir = argv[4];
+    snprintf(SCR, sizeof(SCR), ".%d", (int)getpid());
     ablation_init();
 
     int ds[8], nd = 0;
