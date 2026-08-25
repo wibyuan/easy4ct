@@ -11,3 +11,13 @@
 /cert-verifier/build-rv
 /cert-generator/gen
 /cert-generator/out/
+
+# 运行残渣（2026-08-25 补齐：PID 隔离草稿、单实例锁、调试目录、验收日志、
+# 分析用二进制与临时全文——任何 cwd 下产生的同类残渣一律忽略）
+_axlast*
+_axr.tmp*
+.gen.lock
+out-dbg*/
+/cert-generator/found/*.log
+/cert-generator/test-hubcap
+/cert-generator/gen.c.full
