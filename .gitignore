@@ -16,10 +16,14 @@
 # 分析用二进制与临时全文——任何 cwd 下产生的同类残渣一律忽略）
 _axlast*
 _axr.tmp*
+_axrb*
+_axrs*
 .gen.lock
 out-dbg*/
 out-sym*/
 out-fix*/
+out-seed*/
+out-rseek*/
 *-run.log
 /cert-generator/found/*.log
 /cert-generator/test-hubcap
