@@ -292,7 +292,6 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
             }
             int cr = 0;
             if (last_n > 0 && last_m != 0) {
-                int lc = last_n <= d ? 1 : (last_n <= 2 * d ? 2 : 3);
                 int found = 0;
                 for (int q = 8; q >= 0 && !found; q--)
                     if (CM[q] == last_m && last_n >= lo0[q] && last_n <= hi0[q]) {
