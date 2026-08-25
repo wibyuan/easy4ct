@@ -225,6 +225,7 @@ static int negfirst_on = -1; /* GEN_NEGFIRST 门控：MAJORM 下负轮前置 */
 static int negbase_on = -1;  /* GEN_NEGBASE 门控：负基座+正逃逸秩序 */
 static int negesc_on = -1;   /* GEN_NEGESC 门控：负基座+强正逃逸秩序 */
 static int sbase_on = -1;    /* GEN_SBASE 门控：轮内顶点序 轮辐→帽→扇 */
+static int ndesc_on = -1;    /* GEN_NDESC 门控：轮内顶点降序 */
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -288,6 +289,12 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
             for (int i = 1; i <= d; i++) P[np++] = i;
             for (int i = d + 1; i <= 2 * d; i++) P[np++] = i;
             for (int i = 2 * d + 1; i <= 5 * d; i++) P[np++] = i;
+        }
+        /* GEN_NDESC：轮内顶点降序。证据：RSST 两档根基座都从高位轮辐降序锚定
+         * （d9: S9,S8,S7,S6,S5；d10: S10..S5），我方升序；规则/构型沿环的取向
+         * 未必 σ 对称，方向可能是可见的最后结构差。 */
+        if (ndesc_on && !np && 5 * d < 64) {
+            for (int i = 5 * d; i >= 1; i--) P[np++] = i;
         }
         int sr = 0, n0 = 1;
         if (last_n > 0 && last_m != 0) {
