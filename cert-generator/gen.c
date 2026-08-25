@@ -211,6 +211,7 @@ static bool cond_feasible(const axle *A, int n, int m)
  * 换成"分布上的成功率"。终止性不受影响：每次施加 ¬c 单调收紧一个界，
  * 同一 (n,m) 在同链上不可复选（收紧后立即失可行）。 */
 static const int RANK[8] = {6, 7, 8, 9, -5, -6, -7, -8};
+static int neghub_on = -1;   /* GEN_NEGHUB 门控：帽/扇位（n>d）负条件优先秩序 */
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -250,13 +251,27 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
     for (int n = 1; n <= 5 * d; n++) {
         int r0 = 0;
         if (last_n > 0 && n < last_n) continue;         /* 全序中已整体越过 */
+        /* GEN_NEGHUB（帽/扇位负优先秩序）：RSST 的 R 链尾击几乎全部落在
+         * 帽/扇位的负条件（present10 实测 99/103 链尾为负，其中帽扇 76），
+         * 而正 m 秩表把负条件压到每位最后，字典序贪心永远轮不到——这是
+         * R 叶饥饿与呈现赘余的归因。门控默认关闭、旧路径逐字不动。 */
+        const int *ORD = RANK;
+        int NO = 8;
+        int ordv[8], nord = 0;
+        if (neghub_on < 0) neghub_on = getenv("GEN_NEGHUB") != NULL;
+        if (neghub_on && n > d) {
+            for (int r = 0; r < 8; r++) if (RANK[r] < 0) ordv[nord++] = RANK[r];
+            for (int r = 0; r < 8; r++) if (RANK[r] > 0) ordv[nord++] = RANK[r];
+            ORD = ordv;
+            NO = nord;
+        }
         if (n == last_n) {
-            while (r0 < 8 && RANK[r0] != last_m) r0++;
-            if (r0 == 8) return false;                   /* 上次 m 不在秩表：异常 */
+            while (r0 < NO && ORD[r0] != last_m) r0++;
+            if (r0 == NO) return false;                  /* 上次 m 不在秩表：异常 */
             r0++;                                        /* 严格其后 */
         }
-        for (int r = r0; r < 8; r++) {
-            if (cond_feasible(A, n, RANK[r])) { *pn = n; *pm = RANK[r]; return true; }
+        for (int r = r0; r < NO; r++) {
+            if (cond_feasible(A, n, ORD[r])) { *pn = n; *pm = ORD[r]; return true; }
         }
     }
     return false;
