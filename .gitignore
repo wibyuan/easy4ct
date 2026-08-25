@@ -19,6 +19,8 @@ _axr.tmp*
 .gen.lock
 out-dbg*/
 out-sym*/
+out-fix*/
+*-run.log
 /cert-generator/found/*.log
 /cert-generator/test-hubcap
 /cert-generator/gen.c.full
