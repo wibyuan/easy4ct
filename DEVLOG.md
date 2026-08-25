@@ -669,3 +669,27 @@ d=9 行数仍为 RSST 的 2.2×；cmp-present 显示我方 R 链尾为负仅 10/
   - (a) 数学层研究：逐案分析 RSST d9 短链（长 5-6）闭合的轴状态特征，找"好基座"的正则——纯研究无窗口，下会话主攻；
   - (b) 作者裁定例外：鉴于 d10 已超 RSST 26%、d11 反超，允许一次有界 d8 探窗（30-45 分钟）作闸门讨论的数据采集。
   助手推荐 (a)，(b) 须作者明示授权。
+
+## 2026-08-25（续八）：d8 探窗受阻于 MAXASTACK=5——取证闭环与授权决策点
+
+### 经过（目标续压下的一次有界探窗，闸门字面偏离已留审）
+
+NEGFIRST 配方开 d8 有界窗（40 分钟）：不到 500 probes、树 14 行、**17k+ 次 "More than 5 elements in axle stack needed"**（rv Reduce 的 MAXASTACK=5 硬上限，exit42）。
+
+### 取证链
+
+1. 先修放大器 bug：--reducible 死亡返回 -1 原不入缓存 → 同一不安全轴反复爆栈；加 QC_RED_UNSAFE 哨兵按轴签名缓存（a3bdb09）。复测爆栈数不变（17356）→ 主源不在 --reducible。
+2. fight_one 加 exit42 死亡插桩（CHILD42 记录哪个验证器）：**两验证器均为 0** ——死亡全在 popen 查询进程（stderr 直通主日志）。
+3. GEN_ABL=noh 消融（关 H 叶即无 L_d 查询）：**爆栈 = 0**。→ 主源锁定 `--ldbatch`：CheckBound 在 `forcedch > maxch` 时内部回退调 Reduce，子轴爆栈。
+
+### 根因链（与 RSST 对照）
+
+- 验证路径用预计算 outlet.et + OutletForced，从不调 CheckBound——RSST present8 验收不受此限；
+- 我方生成器靠 CheckBound 查询 L_d 探索，d8 查询进程批量死亡 → H 叶失明 → 无法收口；
+- MAXASTACK 爆炸依赖轴状态（同码 d9/d10 零爆炸）。
+
+### 决策点（须作者裁定，契约边界）
+
+方案 A（助手推荐）：**cert-verifier 查询侧 MAXASTACK 5→32**。论证：①仅扩展查询域——判定值确定不变，崩溃=截断而非异判；②验证路径（R 用 OutletForced 无关、H 行 CheckHubcap 无 Reduce）零触发，make check present7-11 回归根上保证不变；③原版 rsst/code/discharge 一字不动，双验收权威不变；④我方 R 行发射已被原版语义的 --reducible 门控（该查询从未爆栈），成品 present8 天然落在原版可验收域内。
+方案 B：不用 CheckBound 的替代 H 叶策略（如 outlet.et 预计算路线）——大改生成器架构，工作量另估。
+契约注意：A 是继 main→rv_main、诊断钩子之后的第三处逻辑改动，超出既有授权字面，未获批不动手。
