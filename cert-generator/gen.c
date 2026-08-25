@@ -180,6 +180,57 @@ static bool pick_next(const axle *A, int last_n, int last_t, int *pn, int *pt)
     return false;
 }
 
+/* ── 扩展条件枚举（GEN_EXT=1 门控，默认关闭、旧路径逐字不动）：
+ * 全位置（轮辐/帽/扇）× 正负 m。负 m (n,-s) 把分支劈成"子轴 ≤s / 继续链 ≥s+1"，
+ * 是 RSST 深层呈现的主要剪枝语句；扇位需 rv CheckCondition 的 (C3) 兼容：
+ * n=jd+i 时要求所属轮辐 l_A(i)=u_A(i)≥j+4。
+ * 可行性逐条对照 rv CheckCondition 的检查序（顶点/条件值域/C3/界），不得放宽。 ── */
+static bool cond_feasible(const axle *A, int n, int m)
+{
+    int deg = A->low[0];
+    if (n < 1 || n > 5 * deg) return false;
+    if (m < -8 || m > 9 || (m > -5 && m < 6)) return false;
+    int j = (n - 1) / deg, i = (n - 1) % deg + 1;
+    if (n > 2 * deg && (A->low[i] != A->upp[i] || A->low[i] < j + 4))
+        return false;
+    if (m > 0) {
+        if (!(A->low[n] < m && m <= A->upp[n])) return false;
+    } else {
+        if (!(A->low[n] <= -m && -m < A->upp[n])) return false;
+    }
+    return true;
+}
+
+/* 同一全序下严格取"上一个候选之后"的第一个可行者。
+ * 全序：(n 升序, 秩升序)；秩表 = {+6,+7,+8,+9,-5,-6,-7,-8}——
+ * 正 m 按"至少"阈值降序（贴近旧风格），负 m 按 |s| 升序（先细切 5 再 6…）。 */
+static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *pm)
+{
+    static const int RANK[8] = {6, 7, 8, 9, -5, -6, -7, -8};
+    int d = A->low[0];
+    for (int n = 1; n <= 5 * d; n++) {
+        int r0 = 0;
+        if (last_n > 0 && n < last_n) continue;         /* 全序中已整体越过 */
+        if (n == last_n) {
+            while (r0 < 8 && RANK[r0] != last_m) r0++;
+            if (r0 == 8) return false;                   /* 上次 m 不在秩表：异常 */
+            r0++;                                        /* 严格其后 */
+        }
+        for (int r = r0; r < 8; r++) {
+            if (cond_feasible(A, n, RANK[r])) { *pn = n; *pm = RANK[r]; return true; }
+        }
+    }
+    return false;
+}
+
+static int ext_mode = -1;   /* GEN_EXT 门控 */
+static bool pick_next_auto(const axle *A, int last_n, int last_m, int *pn, int *pm)
+{
+    if (ext_mode < 0) ext_mode = getenv("GEN_EXT") != NULL;
+    if (ext_mode) return pick_next_ext(A, last_n, last_m, pn, pm);
+    return pick_next(A, last_n, last_m, pn, pm);
+}
+
 /* ── 对抗库出口编码的本地视图（仅供 S 强制的逐位比较作线索；
  * 出口表的权威构建在对抗库内部，生成器不再复刻 ReadOutlets/DoOutlet。）── */
 typedef struct { int number, nolines, value, pos[17], low[17], upp[17]; } outlet;
@@ -829,7 +880,7 @@ static int build_loop(int d, pseq *s)
             if (good && nsyms >= MAXSYM_ACTIVE) sym_full = true;
         }
         if (F->depth >= dmax_eff || sym_full ||
-            !pick_next(&F->cur, F->last_n, F->last_t, &n, &m)) {
+            !pick_next_auto(&F->cur, F->last_n, F->last_t, &n, &m)) {
             tr("exhaust-cut", top, F->cnt_mark, s->cnt, F->depth);
             s->cnt = F->cnt_mark;          /* 整枝回溯 */
             nsyms = F->sym_mark;
