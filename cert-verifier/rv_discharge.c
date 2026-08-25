@@ -2087,6 +2087,40 @@ rv_reducible_main(int ac, char *av[])
 }
 
 /* ── 外部壳：--query/--reducible 分发到查询入口，其余走原版 main 语义 ── */
+static int
+rv_redbatch_main(int ac, char *av[])
+{
+   tp_axle A;
+   char path[MAXSTR];
+   FILE *L;
+
+   if (ac < 1) {
+      (void) fprintf(stderr,
+         "usage: verify_rv --redbatch <listfile>\n");
+      return (2);
+   }
+   Reduce(NULL, 0, 0);			/* load unavoidable set (init) */
+   L = fopen(av[0], "r");
+   if (L == NULL) {
+      fflush(stdout);
+      (void) fprintf(stderr, "Unable to open file %s for reading\n", av[0]);
+      return (3);
+   }
+   while (fgets(path, MAXSTR, L) != NULL) {
+      size_t len = strlen(path);
+      while (len > 0 && (path[len-1] == '\n' || path[len-1] == '\r' ||
+			 path[len-1] == ' ' || path[len-1] == '\t'))
+	 path[--len] = '\0';
+      if (len == 0)
+	 continue;
+      (void) read_axle_file(path, &A);
+      (void) printf("RV_RED %d\n", Reduce(&A, 0, 0) == 1 ? 1 : 0);
+   }
+   (void) fclose(L);
+   return (0);
+}
+
+/* ── 外部壳：--query/--reducible 分发到查询入口，其余走原版 main 语义 ── */
 int
 main(int ac, char *av[])
 {
@@ -2096,5 +2130,7 @@ main(int ac, char *av[])
       return (rv_ldbatch_main(ac - 2, av + 2));
    if (ac >= 2 && strcmp(av[1], "--reducible") == 0)
       return (rv_reducible_main(ac - 2, av + 2));
+   if (ac >= 2 && strcmp(av[1], "--redbatch") == 0)
+      return (rv_redbatch_main(ac - 2, av + 2));
    return rv_main(ac, av);
 }
