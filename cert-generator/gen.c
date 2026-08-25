@@ -572,7 +572,12 @@ static int query_ld_matrix(const axle *A, int d, int *mtx, const char *tmpfile)
         for (int j = 1; j <= d; j++)
             fprintf(P, "%d %d\n", i, j);
     fclose(P);
-    snprintf(cmd, sizeof(cmd), "%s --ldbatch %s %s", BC_ABS, tmpfile, pairfile);
+    /* GEN_LDSAFE：安全批量（--ldsbatch）——回退不可判定的对返回 -1，
+     * 查询进程存活；build_hubcap 对负值对保守跳过。d≥9 无死亡查询，行为不变。 */
+    static int ldsafe_on = -1;
+    if (ldsafe_on < 0) ldsafe_on = getenv("GEN_LDSAFE") != NULL;
+    snprintf(cmd, sizeof(cmd), "%s %s %s %s", BC_ABS,
+             ldsafe_on ? "--ldsbatch" : "--ldbatch", tmpfile, pairfile);
     FILE *Q = popen(cmd, "r");
     if (!Q) return -1;
     int got = 0, need = d * d;
@@ -657,10 +662,15 @@ static int build_hubcap(int d, const int *mtx, hubcap *H, long *ptotal)
         if (dp[m] < 0) continue;
         int s = __builtin_ctz(~m);
         unsigned m1 = m | (1u << s);
-        long c1 = dp[m] + mtx[s * d + s];          /* 环 */
-        if (dp[m1] < 0 || c1 < dp[m1]) { dp[m1] = c1; cs[m1] = 0; cj[m1] = (signed char)s; }
+        /* GEN_LDSAFE：负值对=未知（--ldsbatch 回退放弃），保守跳过——
+         * 只用权威值构覆盖，可行性可能低估但绝不高估 */
+        if (mtx[s * d + s] >= 0) {
+            long c1 = dp[m] + mtx[s * d + s];          /* 环 */
+            if (dp[m1] < 0 || c1 < dp[m1]) { dp[m1] = c1; cs[m1] = 0; cj[m1] = (signed char)s; }
+        }
         for (int t = s + 1; t < d; t++) {           /* 配对 */
             if (m & (1u << t)) continue;
+            if (mtx[s * d + t] < 0) continue;
             unsigned m2 = m1 | (1u << t);
             long c2 = dp[m] + mtx[s * d + t];
             if (dp[m2] < 0 || c2 < dp[m2]) { dp[m2] = c2; cs[m2] = 1; cj[m2] = (signed char)s; ck[m2] = (signed char)t; }
