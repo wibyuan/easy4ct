@@ -61,11 +61,17 @@ enum { K_C = 0, K_R, K_H, K_S };
 typedef struct {
     int lvl;
     int kind;
+    long uid;                 /* 全局单调唯一号：行可被回溯删除，文件行号会
+                               * 移位；对称源引用一律走 uid，发射时现解析
+                               * 当前文件行号（=所在下标+2） */
     int n, m;                 /* K_C */
     int x[12], y[12], v[12], ntri;   /* K_H */
-    int sk, se, sl, sm;       /* K_S：k, ε, 源行 level/line */
+    int sk, se, sl, sm;       /* K_S：k, ε, 源行 level/line（line 发射时经
+                               * seq_line_of 按 uid 现解析，非记录时旧值） */
     int pad;
 } pline;
+
+static long g_uid = 0;       /* 下一个未用的 uid */
 
 typedef struct {
     pline *ln;
@@ -104,7 +110,17 @@ static void seq_add(pseq *s, pline l)
         }
     }
     seq_reserve(s, s->cnt + 1);
+    l.uid = ++g_uid;
     s->ln[s->cnt++] = l;
+}
+
+/* uid → 当前文件行号（= 下标+2；Degree 为第 1 行）。找不到返回 0。 */
+static long seq_line_of(const pseq *s, long uid)
+{
+    if (uid <= 0) return 0;
+    for (int i = 0; i < s->cnt; i++)
+        if (s->ln[i].uid == uid) return (long)i + 2;
+    return 0;
 }
 
 /* 序列化为 present 文件（verifier 从 cwd 读 rules/unavoidable.conf） */
@@ -287,7 +303,8 @@ static int ReflForced_local(const axle *A, const outlet *T, int x)
 typedef struct {
     outlet T;
     int src_level;
-    int src_line;
+    long src_uid;   /* 源 C 行的唯一号：文件行号会随回溯删行移位，
+                     * 引用一律走 uid，发射时经 seq_line_of 现解析 */
 } sym_entry;
 
 static sym_entry syms[4096];
@@ -760,7 +777,8 @@ static int build_loop(int d, pseq *s)
 
         /* --- S 对称叶 --- */
         while (!ab_no_sym && !F->s_done && !accepted) {
-            int found = 0, hk = 0, he = 0, hl = 0, hm = 0;
+            int found = 0, hk = 0, he = 0, hl = 0;
+            long hm_uid = 0;
             while (!found && F->sym_idx < nsyms) {
                 sym_entry *E = &syms[F->sym_idx];
                 for (; F->sv_k < d && !found; F->sv_k++) {
@@ -770,7 +788,7 @@ static int build_loop(int d, pseq *s)
                             : OutletForced_local(&F->cur, &E->T, F->sv_k + 1);
                         if (okv) {
                             hk = F->sv_k; he = F->sv_e;
-                            hl = E->src_level; hm = E->src_line;
+                            hl = E->src_level; hm_uid = E->src_uid;
                             found = 1;
                         }
                     }
@@ -781,8 +799,14 @@ static int build_loop(int d, pseq *s)
             if (!found) { F->s_done = 1; break; }
             /* 游标推进越过当前命中 */
             F->sv_e++;
+            /* 源行号发射时现解析：回溯删行会使早先记录的行号移位，
+             * 按旧号发射会查到别条 C 行的对称源（Invalid symmetry 之根因）。
+             * uid 已不在序列中（源行被删）则跳过该候选。 */
+            long sm_now = seq_line_of(s, hm_uid);
+            if (!sm_now) { continue; }
             pline l = { .lvl = F->depth, .kind = K_S,
-                        .sk = hk, .se = he, .sl = hl, .sm = hm };
+                        .sk = hk, .se = he, .sl = hl };
+            l.sm = (int)sm_now;
             mkey sk = axle_sig(&F->cur, 0x53594DLL);
             sym_entry *SE = &syms[F->sym_idx];
             sk.h1 = fnv1a(SE->T.pos, sizeof(int) * (size_t)SE->T.nolines, sk.h1);
@@ -926,7 +950,7 @@ static int build_loop(int d, pseq *s)
             if (good && nsyms < (int)(sizeof(syms) / sizeof(syms[0]))) {
                 sym_entry *E = &syms[nsyms++];
                 E->src_level = F->depth;
-                E->src_line = s->cnt + 2;
+                E->src_uid = 0;   /* 源 C 行的 uid 在 seq_add 后回填 */
                 E->T.nolines = F->depth + 1;
                 E->T.number = 0;
                 E->T.value = 1;
@@ -948,6 +972,8 @@ static int build_loop(int d, pseq *s)
         cond_m[F->depth + 1] = 0;
         pline l = { .lvl = F->depth, .kind = K_C, .n = n, .m = m };
         seq_add(s, l);                      /* C 行不单独 fight（pick 保证兼容） */
+        if (nsyms > 0 && syms[nsyms - 1].src_uid == 0)
+            syms[nsyms - 1].src_uid = l.uid;   /* 回填刚记录的源 uid */
         axle AP = apply_c(&F->cur, n, m);
         F->cur = apply_neg(&F->cur, n, m);
         /* 链推进到新轴（¬c）：三类叶对新轴须重新可用——呈现的终局处置
