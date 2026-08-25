@@ -28,6 +28,17 @@ done
 mkdir -p "$OUT"
 
 # 铁律 0：重建（失败即中止，绝不跑旧二进制）
+# 铁律 5：脏源拒绝——gen.c 相对 HEAD 有未提交修改即拒跑。规则 5（细粒度
+# commit）的机械执行：edit→build→commit 三绑定，不提交就跑不了。
+# 确需带脏改动运行的罕见场合，GEN_DIRTY=1 显式豁免（豁免本身留痕于日志）。
+if [ -z "${GEN_DIRTY:-}" ]; then
+    if ! git -C "$ROOT" diff --quiet -- cert-generator/gen.c; then
+        echo "cert-generator/gen.c 存在未提交修改——按规则5先提交再运行（豁免：GEN_DIRTY=1）" >&2
+        exit 7
+    fi
+else
+    echo "警告：GEN_DIRTY=1 豁免脏源检查，本次运行基于未提交代码" >&2
+fi
 make -C "$ROOT/cert-generator" gen >&2
 
 # 铁律 4：单实例锁（fd 9 经 exec timeout 存续整个运行期）
