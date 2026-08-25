@@ -26,6 +26,13 @@ out-seed*/
 out-rseek*/
 out-neghub*/
 out-majorm*/
+out-negf*/
+out-negb*/
+out-negesc*/
+out-sbase*/
+out-ndesc*/
+out-comp*/
+out-clof*/
 *-run*.log
 /cert-generator/found/*.log
 /cert-generator/test-hubcap
