@@ -498,6 +498,8 @@ static int fight_one(const char *exe, const char *cand, char *out, size_t n)
     out[r] = 0;
     int st;
     waitpid(pid, &st, 0);
+    if (WIFEXITED(st) && WEXITSTATUS(st) == 42)
+        fprintf(stderr, "CHILD42 %s cand-lines~%s\n", exe, cand);
     return (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : 1;
 }
 
