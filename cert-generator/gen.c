@@ -264,28 +264,27 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
          * 4294/5737）——低档位靠负分裂把小度数情形尽早关掉。我方 majorm9
          * 负条件 35/20203≈0，叶子数翻倍（3138 vs 1404）。 */
         if (negfirst_on < 0) negfirst_on = getenv("GEN_NEGFIRST") != NULL;
-        /* GEN_HUBPOS：帽位符号反转（正优先）。证据（cmp-axles/cmp-present d9
-         * 叶链条件去向对拍）：RSST 帽位以正条件为主（+6×498 vs −5×258，
-         * "大帽"区域被富覆盖毂盖立即闭合），我方帽负界 −5×7027 占全部条件
-         * 43%——残余自由轮辐单侧开导致总括毂盖失效后的帽磨爆炸。轮辐/扇
-         * 秩序不变；仅 n>d 的帽位改用 RANK（+6 正优先）。 */
         if (hubpos_on < 0) hubpos_on = getenv("GEN_HUBPOS") != NULL;
-        const int *RK = negfirst_on ? RANK_NF : RANK;
-        if (hubpos_on && negfirst_on && n > d)
-            RK = RANK;                                   /* 帽位：+6 正优先 */
+        /* 每顶点秩表（同一秩索引下各顶点可有不同优先序）：
+         * NEGFIRST 下轮辐/扇负前置；HUBPOS 时帽位改 +6 正优先。 */
+#define RKOF(nn) (negfirst_on ? (((hubpos_on) && (nn) > d) ? RANK : RANK_NF) : RANK)
         int sr = 0, n0 = 1;
         if (last_n > 0 && last_m != 0) {
-            while (sr < 8 && RK[sr] != last_m) sr++;
+            const int *C0 = RKOF(last_n);
+            while (sr < 8 && C0[sr] != last_m) sr++;
             if (sr == 8) return false;                   /* 上次 m 不在秩表：异常 */
             n0 = last_n + 1;                             /* 同秩内严格其后 */
         }
         for (int r = sr; r < 8; r++)
-            for (int n = (r == sr ? n0 : 1); n <= 5 * d; n++)
-                if (cond_feasible(A, n, RK[r])) {
+            for (int n = (r == sr ? n0 : 1); n <= 5 * d; n++) {
+                const int *T = RKOF(n);
+                if (cond_feasible(A, n, T[r])) {
                     if (skip > 0) { skip--; continue; }
-                    *pn = n; *pm = RK[r]; return true;
+                    *pn = n; *pm = T[r]; return true;
                 }
+            }
         return false;
+#undef RKOF
     }
     for (int n = 1; n <= 5 * d; n++) {
         int r0 = 0;
