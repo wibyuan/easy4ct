@@ -215,10 +215,15 @@ static const int RANK_NF[8] = {-5, -6, -7, -8, 6, 7, 8, 9};
 /* GEN_NEGBASE：负基座+正逃逸（RSST d9 链符号模式实测 ----+/-----+/----++：
  * −5 横向铺开后，单顶点 +7/+8/+9 正逃逸即被毂盖吃掉；深负 −6..−8 殿后） */
 static const int RANK_NB[8] = {-5, 6, 7, 8, 9, -6, -7, -8};
+/* GEN_NEGESC：负基座+强正逃逸（E6 教训：整块正轮插在 −6 前会饿死全小 R 路
+ * 径；且 RSST 逃逸集中于 +7/+8/+9——d9 实测其 +8/+9=209 个而我方 6/0）。
+ * 秩序 = −5 基座 → 强逃逸 → 深负精化 → 弱 +6 垫底 */
+static const int RANK_NE[8] = {-5, 7, 8, 9, -6, -7, -8, 6};
 static int neghub_on = -1;   /* GEN_NEGHUB 门控：帽/扇位（n>d）负条件优先秩序 */
 static int majorm_on = -1;   /* GEN_MAJORM 门控：秩为主序（先横后纵，消同顶点连升） */
 static int negfirst_on = -1; /* GEN_NEGFIRST 门控：MAJORM 下负轮前置 */
 static int negbase_on = -1;  /* GEN_NEGBASE 门控：负基座+正逃逸秩序 */
+static int negesc_on = -1;   /* GEN_NEGESC 门控：负基座+强正逃逸秩序 */
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -268,7 +273,11 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int *pn, int *p
          * 负条件 35/20203≈0，叶子数翻倍（3138 vs 1404）。 */
         if (negfirst_on < 0) negfirst_on = getenv("GEN_NEGFIRST") != NULL;
         if (negbase_on < 0) negbase_on = getenv("GEN_NEGBASE") != NULL;
-        const int *RK = negbase_on ? RANK_NB : (negfirst_on ? RANK_NF : RANK);
+        if (negesc_on < 0) negesc_on = getenv("GEN_NEGESC") != NULL;
+        const int *RK = RANK;
+        if (negesc_on) RK = RANK_NE;
+        else if (negbase_on) RK = RANK_NB;
+        else if (negfirst_on) RK = RANK_NF;
         int sr = 0, n0 = 1;
         if (last_n > 0 && last_m != 0) {
             while (sr < 8 && RK[sr] != last_m) sr++;
