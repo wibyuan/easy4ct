@@ -671,6 +671,79 @@ static mkey axle_sig(const axle *A, uint64_t salt)
     return k;
 }
 
+/* ── 可约导向细分（GEN_RSEEK 门控，默认关闭、旧路径逐字不动）：
+ * 细分前从游标之后的字典全序取前 SEEK_B 个可行条件，一次 --redbatch
+ * 批量判定其孩子轴是否立即可约，命中即选之——下一迭代的 R 叶随即闭合
+ * （对照 RSST 构造原理：靠条件选择把轴推成可约态，R 叶半数闭合）。
+ * 从游标之后扫描：保持"同链候选严格前进"的不重复不变式与终止性。
+ * 命中会跳过序位在前的可行候选：本模式下搜索不再完备（IMPOSSIBLE
+ * 结论须以默认模式复核）；FOUND 正确性不受影响——每一行仍经对抗器
+ * 逐行验收。命中结果预插节点缓存，子帧 R 叶免重复查询。 ── */
+#define SEEK_B 32
+static int rseek_on = -1;
+
+static bool seek_reducible_child(const axle *A,
+                                 const int *last_n, const int *last_t,
+                                 int *pn, int *pm)
+{
+    if (rseek_on < 0) rseek_on = getenv("GEN_RSEEK") != NULL;
+    if (!rseek_on) return false;
+    int d = A->low[0];
+    static axle ch[SEEK_B];
+    static int cn[SEEK_B], cm[SEEK_B];
+    int K = 0;
+    for (int n = 1; n <= 5 * d && K < SEEK_B; n++) {
+        int r0 = 0;
+        if (*last_n > 0 && n < *last_n) continue;
+        if (n == *last_n) {
+            while (r0 < 8 && RANK[r0] != *last_t) r0++;
+            if (r0 < 8) r0++;               /* 严格其后 */
+        }
+        for (int r = r0; r < 8 && K < SEEK_B; r++)
+            if (cond_feasible(A, n, RANK[r])) {
+                cn[K] = n; cm[K] = RANK[r];
+                ch[K] = apply_c(A, n, RANK[r]);
+                K++;
+            }
+    }
+    if (!K) return false;
+    char listp[600], af[600], cmd[1200], buf[256];
+    snprintf(listp, sizeof(listp), "%s/_axrb%s", canddir, SCR);
+    FILE *L = fopen(listp, "w");
+    if (!L) return false;
+    for (int i = 0; i < K; i++) {
+        snprintf(af, sizeof(af), "%s/_axrs-%d%s", canddir, i, SCR);
+        if (write_axle_file(&ch[i], af) < 0) { fclose(L); return false; }
+        fprintf(L, "%s\n", af);
+    }
+    fclose(L);
+    int win = -1;
+    snprintf(cmd, sizeof(cmd), "%s --redbatch %s", BC_ABS, listp);
+    FILE *Q = popen(cmd, "r");
+    if (Q) {
+        for (int i = 0; i < K && fgets(buf, sizeof(buf), Q); ) {
+            int v = -1;
+            if (sscanf(buf, "RV_RED %d", &v) == 1) {
+                if (v == 1) { win = i; break; }
+                i++;
+            }
+        }
+        pclose(Q);
+    }
+    for (int i = 0; i < K; i++) {
+        snprintf(af, sizeof(af), "%s/_axrs-%d%s", canddir, i, SCR);
+        unlink(af);
+    }
+    unlink(listp);
+    if (win < 0) return false;
+    mkey ak = axle_sig(&ch[win], 0x24AC1EULL);
+    qcent *qe = qc_slot(ak);
+    if (!qe) qe = qc_insert(ak, d);
+    if (qe) qe->red = 1;
+    *pn = cn[win]; *pm = cm[win];
+    return true;
+}
+
 /* ── 消融开关（GEN_ABL=逗号分隔项）：
  *   nosym   — 禁用 S 对称叶
  *   norpred — 禁用 R 的本地预判（每节点盲 probe R 行）
@@ -974,8 +1047,11 @@ static int build_loop(int d, pseq *s)
                 if (cond_n[i] <= 0 || cond_n[i] > 2 * d) { good = false; break; }
             if (good && nsyms >= MAXSYM_ACTIVE) sym_full = true;
         }
+        bool sought = false;
+        if (!sym_full && F->depth < dmax_eff)
+            sought = seek_reducible_child(&F->cur, &F->last_n, &F->last_t, &n, &m);
         if (F->depth >= dmax_eff || sym_full ||
-            !pick_next_auto(&F->cur, F->last_n, F->last_t, &n, &m)) {
+            (!sought && !pick_next_auto(&F->cur, F->last_n, F->last_t, &n, &m))) {
             tr("exhaust-cut", top, F->cnt_mark, s->cnt, F->depth);
             s->cnt = F->cnt_mark;          /* 整枝回溯 */
             nsyms = F->sym_mark;
