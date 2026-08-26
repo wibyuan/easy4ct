@@ -2226,120 +2226,6 @@ rv_ldsbatch_main(int ac, char *av[])
    return (0);
 }
 
-/* ── 多轴安全批量 L_d 入口（--ldsall <axlelist> <pairs>）：
- * axlelist 每行一个轴文件绝对路径；pairs 每行 "<x> <y>"（所有轴共用同一
- * 轮辐对集合）。初始化只做一次；输出按 (轴序, 对序) 每行
- *   "RV_LD <k> <v>"
- * k=轴序号（0 起）；回退不可判定时 v=-1（rv_lds_on 语义同 --ldsbatch）。
- * 背景：生成器闭包优先检测需要对 K 个候选孩子轴各取全 L_d 矩阵，
- * 逐轴一进程的开销不可接受。 ── */
-static int
-rv_ldsall_main(int ac, char *av[])
-{
-   tp_axle A;
-   tp_axle *triv;
-   tp_posout posout[2 * MAXOUTLETS];
-   int s[2 * MAXOUTLETS + 1];
-   int deg, i, j, lo, hi;
-   FILE *P;
-   char line[MAXSTR], apath[MAXSTR];
-
-   if (ac < 2) {
-      (void) fprintf(stderr,
-         "usage: verify_rv --ldsall <axlelist> <pairs>\n");
-      return (2);
-   }
-   P = fopen(av[0], "r");
-   if (P == NULL) {
-      fflush(stdout);
-      (void) fprintf(stderr, "Unable to open file %s for reading\n", av[0]);
-      exit(51);
-   }
-   int k_ = 0;
-   while (fgets(apath, sizeof(apath), P) != NULL) {
-      size_t len = strlen(apath);
-      while (len > 0 && (apath[len-1] == '\n' || apath[len-1] == '\r' ||
-			 apath[len-1] == ' ' || apath[len-1] == '\t'))
-	 apath[--len] = '\0';
-      if (len == 0)
-	 continue;
-      deg = read_axle_file(apath, &A);
-      triv = (tp_axle *) malloc((MAXLEV + 1) * sizeof(tp_axle));
-      if (triv == NULL) {
-	 fflush(stdout);
-	 (void) fprintf(stderr, "By far not enough memory\n");
-	 exit(26);
-      }
-      triv->low[0] = triv->upp[0] = deg;
-      for (i = 1; i <= 5 * deg; i++) {
-	 triv->low[i] = 5;
-	 triv->upp[i] = INFTY;
-      }
-      CheckHubcap(triv, NULL, 0, 0);
-      Reduce(NULL, 0, 0);
-
-      FILE *Q = fopen(av[1], "r");
-      if (Q == NULL) {
-	 fflush(stdout);
-	 (void) fprintf(stderr, "Unable to open file %s for reading\n", av[1]);
-	 exit(51);
-      }
-      while (fgets(line, sizeof(line), Q) != NULL) {
-	 int x, y;
-	 if (sscanf(line, "%d %d", &x, &y) != 2)
-	    continue;
-	 if (x < 1 || x > deg || y < 1 || y > deg) {
-	    (void) printf("RV_LD -1\n");
-	    continue;
-	 }
-	 for (j = 0; j < nouts; j++) {
-	    posout[j].T = &outlet[j];
-	    posout[j].x = x;
-	    s[j] = 0;
-	 }
-	 if (x != y)
-	    for (; j < 2 * nouts; j++) {
-	       posout[j].T = &outlet[j - nouts];
-	       posout[j].x = y;
-	       s[j] = 0;
-	    }
-	 s[j] = 99;
-
-	 lo = 0;
-	 hi = 4 * nouts + 4;
-	 int dead = 0;
-	 while (lo < hi && !dead) {
-	    int mid = (lo + hi) / 2;
-	    int ok;
-	    if (setjmp(rv_lds_env)) {
-	       dead = 1;	/* 回退被禁：该对未知 */
-	       break;
-	    }
-	    rv_lds_on = 1;
-	    ok = CheckBound(&A, posout, s, mid, 0, 0, 0, 0);
-	    rv_lds_on = 0;
-	    int kk;
-	    for (kk = 0; s[kk] != 99; kk++)
-	       s[kk] = 0;
-	    if (ok)
-	       hi = mid;
-	    else
-	       lo = mid + 1;
-	 }
-	 rv_lds_on = 0;
-	 if (dead)
-	    (void) printf("RV_LD %d -1\n", k_);
-	 else
-	    (void) printf("RV_LD %d %d\n", k_, lo);
-      }
-      (void) fclose(Q);
-      free(triv);
-      k_++;
-   }
-   (void) fclose(P);
-   return (0);
-}
-
 /* ── 外部壳：--query/--reducible 分发到查询入口，其余走原版 main 语义 ── */
 int
 main(int ac, char *av[])
@@ -2350,8 +2236,6 @@ main(int ac, char *av[])
       return (rv_ldbatch_main(ac - 2, av + 2));
    if (ac >= 2 && strcmp(av[1], "--ldsbatch") == 0)
       return (rv_ldsbatch_main(ac - 2, av + 2));
-   if (ac >= 2 && strcmp(av[1], "--ldsall") == 0)
-      return (rv_ldsall_main(ac - 2, av + 2));
    if (ac >= 2 && strcmp(av[1], "--reducible") == 0)
       return (rv_reducible_main(ac - 2, av + 2));
    if (ac >= 2 && strcmp(av[1], "--redbatch") == 0)
