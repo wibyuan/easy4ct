@@ -219,6 +219,9 @@ static int extreme_on = -1;  /* GEN_EXTREME 门控：全轮辐极端化秩序（
 static int escf_on = -1;     /* GEN_ESCF 门控：极端化导向排序（Stage B #002） */
 static int escf_mode = -1;   /* GEN_ESCF_MODE=pos：tier0 仅限正条件（保负前置语法） */
 
+/* 定义于帧栈声明之后（需访问 stk2/g_top 存取帧内物化列表） */
+static bool escf_pick(const axle *A, int d, int *pn, int *pm);
+
 /* Stage B #002 子轴特征（O(d) 纯本地，无判定语义）：
  * ext_lo = 下极端钉死轮辐数（low==upp<=5）
  * mid_op = 开放中间态轮辐数（未钉死且区间与 [6,8] 相交）——
@@ -319,64 +322,18 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
          * NEGFIRST 下轮辐/扇负前置；HUBPOS 时帽位改 +6 正优先。 */
 #define RKOF(nn) (negfirst_on ? (((hubpos_on) && (nn) > d) ? RANK : RANK_NF) : RANK)
         /* GEN_ESCF（Stage B #002 极端化导向排序，Stage A1 数据支撑）：
-         * 子轴 ext_lo（下极端钉死轮辐数）增或 mid_open（开放 [6,8] 轮辐数）
-         * 减的候选优先。实现=以 MAJORM 原始全序为骨架、仅对未访问后缀做
-         * 稳定分层重排——终止性论证不变（原始序严格前进、可行性单调）。 */
+         * 方案 A（完备性修复）：列表在帧入口一次性物化并分层排序，存于
+         * 帧状态（esc_*）；此后仅顺序消费、弹出时按当前轴复核可行性。
+         * 旧实现缺陷=每次调用按"原始序严格其后"重收集重排，接受重排候选
+         * 后静默跳过其前方未试候选（帧假性穷尽→回溯风暴）。 */
         if (escf_on < 0) escf_on = getenv("GEN_ESCF") != NULL;
         if (escf_mode < 0) {
             const char *em = getenv("GEN_ESCF_MODE");
             escf_mode = (em != NULL && em[0] == 'p');
         }
         if (escf_on) {
-            static int on[2400], om[2400], ot[2400], oi[2400];
-            int K = 0;
-            int sr0 = 0, n00 = 1;
-            if (last_n > 0 && last_m != 0) {
-                const int *C0 = RKOF(last_n);
-                while (sr0 < 8 && C0[sr0] != last_m) sr0++;
-                if (sr0 == 8) return false;
-                n00 = last_n + 1;
-            }
-            for (int r = sr0; r < 8; r++)
-                for (int n = (r == sr0 ? n00 : 1); n <= 5 * d; n++) {
-                    const int *T = RKOF(n);
-                    if (!cond_feasible(A, n, T[r])) continue;
-                    if (K >= 2400) break;
-                    on[K] = n; om[K] = T[r]; oi[K] = K; K++;
-                }
-            int elo0 = 0, mid0 = 0;
-            escf_feat(A, d, &elo0, &mid0);
-            for (int q = 0; q < K; q++) {
-                axle ch;
-                memcpy(&ch, A, sizeof(axle));
-                int lo = ch.low[on[q]], up = ch.upp[on[q]];
-                if (om[q] > 0) {
-                    if (lo >= om[q] || om[q] > up) continue;   /* 不可行兜底 */
-                    ch.low[on[q]] = om[q];
-                } else {
-                    if (lo > -om[q] || -om[q] >= up) continue;
-                    ch.upp[on[q]] = -om[q];
-                }
-                int el, md;
-                escf_feat(&ch, d, &el, &md);
-                int tier0 = (el > elo0 || md < mid0);
-                if (escf_mode && om[q] < 0) tier0 = 0;
-                ot[q] = tier0 ? 0 : 1;
-            }
-            /* 稳定插入排序：tier 升序，同 tier 保持原始序 */
-            for (int a = 1; a < K; a++) {
-                int tn = on[a], tm = om[a], tt = ot[a], ti = oi[a];
-                int b = a - 1;
-                while (b >= 0 && ot[b] > tt) {
-                    on[b + 1] = on[b]; om[b + 1] = om[b];
-                    ot[b + 1] = ot[b]; oi[b + 1] = oi[b];
-                    b--;
-                }
-                on[b + 1] = tn; om[b + 1] = tm; ot[b + 1] = tt; oi[b + 1] = ti;
-            }
-            if (K == 0) return false;
-            *pn = on[0]; *pm = om[0];
-            return true;
+            /* 实现在 escf_pick（定义于帧栈之后；需访问 stk2/g_top） */
+            return escf_pick(A, d, pn, pm);
         }
         /* 每顶点秩表遍历（GEN_ESCF 关闭时的原路径） */
         int sr = 0, n0 = 1;
@@ -738,6 +695,8 @@ typedef struct {
     int cn0[DEPTH_MAX + 2], cm0[DEPTH_MAX + 2];         /* 本层入栈时刻的 cond 快照：
                                 * rv 的 cond 只由文件前缀决定；剪行后不同步回退，
                                 * 幽灵残值会进入对称源 T（S 拒绝根因，2026-08-25） */
+    int esc_built, esc_len, esc_pos;   /* #002：帧入口物化的分层候选列表（GEN_ESCF） */
+    int esc_ln[1280], esc_lm[640];     /* ln 高段暂存 tier；容量 ≥ 5·d·8=480（K≤640 段+640 tier 段） */
 } frame;
 
 static frame stk2[DEPTH_MAX + 4];
@@ -767,6 +726,70 @@ static const char *canddir = "out";
 static long g_probes, g_accepts;       /* 进度观测 */
 static int g_maxlen;
 static long g_rej_h1, g_rej_h2, g_rej_sym, g_rej_red;   /* 拒因分类 */
+
+/* ── Stage B #002：极端化导向拣选（方案 A，完备性修复版）。
+ * 帧入口一次性物化全部可行候选（原始 MAJORM 序）并按子轴特征分层
+ * （tier0=ext_lo 增或 mid_open 减；MODE=pos 时负条件不入 tier0）；
+ * 此后仅顺序消费、弹出时按当前轴 cond_feasible 复核。
+ * 完备性：入口覆盖全部可行候选，逐个弹出，无跳过。
+ * 终止性：esc_pos 严格前进、列表有限。 ── */
+static bool escf_pick(const axle *A, int d, int *pn, int *pm)
+{
+    frame *Fp = &stk2[g_top];
+    if (!Fp->esc_built) {
+        int K = 0;
+        for (int r = 0; r < 8; r++)
+            for (int n = 1; n <= 5 * d; n++) {
+                const int *T = (negfirst_on
+                                ? (((hubpos_on) && (n) > d) ? RANK : RANK_NF)
+                                : RANK);
+                if (!cond_feasible(A, n, T[r])) continue;
+                if (K >= 640) break;
+                Fp->esc_ln[K] = n; Fp->esc_lm[K] = T[r];
+                K++;
+            }
+        int elo0 = 0, mid0 = 0;
+        escf_feat(A, d, &elo0, &mid0);
+        for (int q = 0; q < K; q++) {
+            axle ch = *A;
+            int nn = Fp->esc_ln[q], mmv = Fp->esc_lm[q];
+            if (mmv > 0) ch.low[nn] = mmv;
+            else ch.upp[nn] = -mmv;
+            int el, md;
+            escf_feat(&ch, d, &el, &md);
+            int tier0 = (el > elo0 || md < mid0);
+            if (escf_mode && mmv < 0) tier0 = 0;
+            Fp->esc_ln[640 + q] = tier0;   /* 高段暂存 tier（K≤480<640） */
+        }
+        for (int a = 1; a < K; a++) {      /* 稳定插入排序：tier 升序 */
+            int tn = Fp->esc_ln[a], tm = Fp->esc_lm[a], tt;
+            tt = Fp->esc_ln[640 + a];
+            int b = a - 1;
+            while (b >= 0 && Fp->esc_ln[640 + b] > tt) {
+                Fp->esc_ln[b + 1] = Fp->esc_ln[b];
+                Fp->esc_lm[b + 1] = Fp->esc_lm[b];
+                Fp->esc_ln[640 + b + 1] = Fp->esc_ln[640 + b];
+                b--;
+            }
+            Fp->esc_ln[b + 1] = tn;
+            Fp->esc_lm[b + 1] = tm;
+            Fp->esc_ln[640 + b + 1] = tt;
+        }
+        Fp->esc_len = K;
+        Fp->esc_pos = 0;
+        Fp->esc_built = 1;
+    }
+    while (Fp->esc_pos < Fp->esc_len) {
+        int n = Fp->esc_ln[Fp->esc_pos];
+        int m = Fp->esc_lm[Fp->esc_pos];
+        Fp->esc_pos++;
+        if (cond_feasible(A, n, m)) {
+            *pn = n; *pm = m;
+            return true;
+        }
+    }
+    return false;
+}
 
 /* ── L0 记忆化：叶裁决缓存（轴状态+候选 → 拒绝）。
  * 对抗器裁决是状态的确定函数（H: f(A,v)；S: g(A,T,k,ε)），DFS 回溯中
