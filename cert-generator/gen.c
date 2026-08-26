@@ -217,6 +217,7 @@ static int negfirst_on = -1; /* GEN_NEGFIRST 门控：MAJORM 下负轮前置 */
 static int hubpos_on = -1;   /* GEN_HUBPOS 门控：帽位（n>d）正优先（+6 先行） */
 static int extreme_on = -1;  /* GEN_EXTREME 门控：全轮辐极端化秩序（D精读§九） */
 static int escf_on = -1;     /* GEN_ESCF 门控：极端化导向排序（Stage B #002） */
+static int escf_mode = -1;   /* GEN_ESCF_MODE=pos：tier0 仅限正条件（保负前置语法） */
 
 /* Stage B #002 子轴特征（O(d) 纯本地，无判定语义）：
  * ext_lo = 下极端钉死轮辐数（low==upp<=5）
@@ -322,6 +323,10 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
          * 减的候选优先。实现=以 MAJORM 原始全序为骨架、仅对未访问后缀做
          * 稳定分层重排——终止性论证不变（原始序严格前进、可行性单调）。 */
         if (escf_on < 0) escf_on = getenv("GEN_ESCF") != NULL;
+        if (escf_mode < 0) {
+            const char *em = getenv("GEN_ESCF_MODE");
+            escf_mode = (em != NULL && em[0] == 'p');
+        }
         if (escf_on) {
             static int on[2400], om[2400], ot[2400], oi[2400];
             int K = 0;
@@ -354,7 +359,9 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
                 }
                 int el, md;
                 escf_feat(&ch, d, &el, &md);
-                ot[q] = (el > elo0 || md < mid0) ? 0 : 1;
+                int tier0 = (el > elo0 || md < mid0);
+                if (escf_mode && om[q] < 0) tier0 = 0;
+                ot[q] = tier0 ? 0 : 1;
             }
             /* 稳定插入排序：tier 升序，同 tier 保持原始序 */
             for (int a = 1; a < K; a++) {
