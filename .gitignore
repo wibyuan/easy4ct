@@ -48,3 +48,6 @@ out-repro11*/
 out-repro10*/
 out-hubpos9*/
 out-ext*/
+
+# 实验目录通配（2026-08-26 补：替代逐个枚举的维护陷阱）
+out-*/
