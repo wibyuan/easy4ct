@@ -104,6 +104,7 @@ d11 冒烟（确定性复现不破坏即可）→ d10 过接受线（≤867，�
   - 2603.24880（CC BY 4.0）代码开源于 github.com/near-linear-4ct，采用"人读描述↔伪码↔C++ 双向指针"核查架构，并自述引入 AI 模型做静态审计——本工程开源管线与 AI 在环定位的国际对照样板。
 - **第二批（同日续找，PDF 与笔记均入 `cert-generator/papers/`）**：1306.4434（Cranston-West 放电导论："规则先于定理假设被发现"——取证先行工作流的文献印证）；2412.18558（规范场论证 Birkhoff 菱形可约、state-reducibility 独立验证路线、633 清单可缩 25% 的猜想）；2510.15407（2603 同组：10 构型族+5 规则的人可核查中间定理）；2508.20825（机辅图论全景综述）；FunSearch（Nature 2023 + 开源实现 2503.11061）——"LLM 提议程序+严格评估器过滤"与本工程生成器-对抗器回路同构，为 README"AI 启发式搜索"使命的成熟参照系。逐篇细节见阅读笔记第二批。
 - **第三批（三线定向，`7f4f4f8`）**：1711.08076 Schur5（2PB 证书 + ACL2 形式化校验器——双验收契约的极限外推）；AlphaGeometry2（2502.03544）+ AlphaProof（Nature DOI 仅记录）；mckay1998 canonical augmentation（S 叶机制的形式框架，已接入 §6 约束 4）。建库至 14 个文档单元收口。
+- **第四批·灰色文献定向补扫（学位论文/技术报告线）**：Goedgebeur2013 博士论文（Ghent/Brinkmann 系，canonical construction path 工程参照；含双生成器互查发现 fullgen 缺陷实录——双验收哲学外部同型）与 Meringer1996 Diplomarbeit（genreg 起源）原文入库；Heule 博士论文（TU Delft 2008）、Grüner 论文（Bayreuth 1998）、Grüner-Laue-Meringer 同态原理论文记录在案。最大增量：DMTCS 不变量级联模式（廉价不变量分桶先行、昂贵规范标号仅桶内歧义时，实测降至 8%）已接入 #001 Stage C 评审书实现注记。
 - **语料离线化（作者提供 PaddleOCR 全文 md 十篇入库）**：文献细节查证不再依赖网络。已用实例：Steinberger MAXASTACK 先例的精确原话取自其 OCR 第 36 行（"the constant specifying the maximum recursion depth needs to be incremented"）；其同文对 present 文件 C/R/H/S 行语义的独立描述（OCR 第 533 行）与 rv 移植逐条吻合——第三方佐证移植保真。
 
 ## 八、变更记录
