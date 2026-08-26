@@ -89,6 +89,15 @@ def reducible(axle_file):
         for ln in r.stdout.splitlines():
             if ln.startswith("RV_RED"):
                 return int(ln.split()[1])
+        if not hasattr(reducible, "_dbg"):
+            reducible._dbg = 0
+        if reducible._dbg < 3:
+            reducible._dbg += 1
+            print(
+                f"[FAIL-DBG] exit={r.returncode} "
+                f"out={r.stdout[:160]!r} err={r.stderr[:200]!r}",
+                flush=True,
+            )
         return -1
     except subprocess.TimeoutExpired:
         return -2
@@ -116,7 +125,7 @@ def main():
     stride = max(1, len(frames) // max_frames)
     sample = frames[::stride][:max_frames]
 
-    tmp = outcsv + ".tmpaxle"
+    tmp = os.path.abspath(outcsv + ".tmpaxle")
     n_calls = n_to = n_red = 0
     with open(outcsv, "w", newline="") as f:
         w = csv.writer(f)
