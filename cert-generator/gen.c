@@ -481,12 +481,8 @@ static int query_ld_matrix(const axle *A, int d, int *mtx, const char *tmpfile)
         for (int j = 1; j <= d; j++)
             fprintf(P, "%d %d\n", i, j);
     fclose(P);
-    /* GEN_LDSAFE：安全批量（--ldsbatch）——回退不可判定的对返回 -1，
-     * 查询进程存活；build_hubcap 对负值对保守跳过。d≥9 无死亡查询，行为不变。 */
-    static int ldsafe_on = -1;
-    if (ldsafe_on < 0) ldsafe_on = getenv("GEN_LDSAFE") != NULL;
-    snprintf(cmd, sizeof(cmd), "%s %s %s %s", BC_ABS,
-             ldsafe_on ? "--ldsbatch" : "--ldbatch", tmpfile, pairfile);
+    /* GEN_LDSAFE：安全批量（--ldsbatch）已随 d8 封存回退——恢复纯 --ldbatch */
+    snprintf(cmd, sizeof(cmd), "%s --ldbatch %s %s", BC_ABS, tmpfile, pairfile);
     FILE *Q = popen(cmd, "r");
     if (!Q) return -1;
     int got = 0, need = d * d;
@@ -834,142 +830,6 @@ static int probe_line(int d, pseq *s, const pline *l, const axle *A,
     exit(9);
 }
 
-/* ── 闭包优先（GEN_CLOFIRST 门控）：细分前按当前激活全序枚举前 CLO_B 个
- * 可行候选，判定其孩子轴能否被"下一行立即闭合"（R：--redbatch 权威批量；
- * S：本地 OF/RF 扫描活跃对称源），命中者按原相对序提前——稳定划分而非
- * 跳选。证据：RSST d9/d10 基座节点子枚举为闭包分支先行（C(1,-5)→R、
- * C(4,-5)→R、C(2,+8)→H、C(3,+8)→H 先于深分支）。注意：提前打乱原全序，
- * 本模式下搜索不再完备（IMPOSSIBLE 须默认模式复核）；FOUND 正确性不受
- * 影响（每行仍经对抗器逐行验收）。 ── */
-#define CLO_B 32
-static int clofirst_on = -1;
-
-/* ── 完整闭包优先（三信号：R + H + S）。
- * 对前 CLO_B 个候选孩子轴：R 用 --redbatch、全 L_d 矩阵用 --ldsall
- * （单进程出 K×d² 值）、S 本地扫描；H 判定 = build_hubcap 在预算内找到覆盖。
- * 任一信号成立即"下一行可立即闭合"。按原相对序取首个命中者（稳定划分）；
- * 全部矩阵/可约判定预插节点缓存。不完备性仅限门控模式（注释同前）；
- * FOUND 正确性不受影响。 ── */
-static bool seek_clofirst_child(const axle *A,
-                                const int *last_n, const int *last_m,
-                                int *pn, int *pm)
-{
-    if (clofirst_on < 0) clofirst_on = getenv("GEN_CLOFIRST") != NULL;
-    if (!clofirst_on || rnd_on > 0) return false;
-    int d = A->low[0];
-    if (d > 12) return false;
-    static axle ch[CLO_B];
-    static int cni[CLO_B], cmi[CLO_B];
-    static int mtxs[CLO_B][144];           /* 每候选 d*d 的 L_d 矩阵 */
-    unsigned char cloR[CLO_B], cloH[CLO_B], cloS[CLO_B], gotM[CLO_B];
-    memset(cloR, 0, sizeof(cloR));
-    memset(cloH, 0, sizeof(cloH));
-    memset(cloS, 0, sizeof(cloS));
-    memset(gotM, 0, sizeof(gotM));
-    int K = 0;
-    for (int s = 0; s < CLO_B; s++) {
-        int n, m;
-        if (!pick_next_ext(A, *last_n, *last_m, s, &n, &m)) break;
-        cni[K] = n; cmi[K] = m;
-        ch[K] = apply_c(A, n, m);
-        K++;
-    }
-    if (!K) return false;
-
-    /* S 立即可闭合（本地免费） */
-    for (int i = 0; i < K; i++)
-        for (int q = 0; q < nsyms && !cloS[i]; q++)
-            for (int k = 0; k < d && !cloS[i]; k++)
-                for (int e = 0; e < 2 && !cloS[i]; e++)
-                    cloS[i] = (e ? ReflForced_local(&ch[i], &syms[q].T, k + 1)
-                                : OutletForced_local(&ch[i], &syms[q].T, k + 1)) ? 1 : 0;
-
-    char listp[600], pf[600], af[600], cmd[1400], buf[512];
-    snprintf(listp, sizeof(listp), "%s/_axrc%s", canddir, SCR);
-    snprintf(pf, sizeof(pf), "%s/_axrp%s", canddir, SCR);
-    int bad = 0;
-    FILE *L = fopen(listp, "w");
-    FILE *P = fopen(pf, "w");
-    if (!L || !P) { if (L) fclose(L); if (P) fclose(P); return false; }
-    for (int i = 0; i < K && !bad; i++) {
-        snprintf(af, sizeof(af), "%s/_axrq-%d%s", canddir, i, SCR);
-        if (write_axle_file(&ch[i], af) < 0) bad = 1;
-        else fprintf(L, "%s\n", af);
-    }
-    for (int i = 1; i <= d && !bad; i++)
-        for (int j = 1; j <= d && !bad; j++)
-            fprintf(P, "%d %d\n", i, j);
-    fclose(L);
-    fclose(P);
-    if (bad) { unlink(listp); unlink(pf); return false; }
-
-    /* R 批量 */
-    snprintf(cmd, sizeof(cmd), "%s --redbatch %s", BC_ABS, listp);
-    FILE *Q = popen(cmd, "r");
-    if (Q) {
-        for (int i = 0; i < K && fgets(buf, sizeof(buf), Q); ) {
-            int v = -9;
-            if (sscanf(buf, "RV_RED %d", &v) == 1) {
-                cloR[i] = (v == 1);
-                if (v == 1) {
-                    mkey ak = axle_sig(&ch[i], 0x24AC1EULL);
-                    qcent *qe = qc_slot(ak);
-                    if (!qe) qe = qc_insert(ak, d);
-                    if (qe) qe->red = 1;
-                }
-                i++;
-            }
-        }
-        pclose(Q);
-    }
-    /* H 批量（--ldsall：K 轴 × d² 对，输出 RV_LD <k> <v>，行序 = 轴主序+对行主序） */
-    snprintf(cmd, sizeof(cmd), "%s --ldsall %s %s", BC_ABS, listp, pf);
-    Q = popen(cmd, "r");
-    if (Q) {
-        static int cnt[CLO_B];
-        memset(cnt, 0, sizeof(cnt));
-        while (fgets(buf, sizeof(buf), Q)) {
-            int kk, v;
-            if (sscanf(buf, "RV_LD %d %d", &kk, &v) == 2)
-                if (kk >= 0 && kk < K && cnt[kk] < d * d)
-                    mtxs[kk][cnt[kk]++] = v;
-        }
-        pclose(Q);
-        hubcap H;
-        long total;
-        for (int i = 0; i < K; i++) {
-            if (cnt[i] != d * d) continue;
-            gotM[i] = 1;
-            if (build_hubcap(d, mtxs[i], &H, &total) == 0)
-                cloH[i] = 1;
-        }
-    }
-    for (int i = 0; i < K; i++) {
-        snprintf(af, sizeof(af), "%s/_axrq-%d%s", canddir, i, SCR);
-        unlink(af);
-    }
-    unlink(listp);
-    unlink(pf);
-
-    for (int i = 0; i < K; i++)
-        if (cloR[i] || cloH[i] || cloS[i]) {
-            /* 命中者缓存预插：子帧 R/H 叶免重复查询 */
-            mkey ak = axle_sig(&ch[i], 0x24AC1EULL);
-            qcent *qe = qc_slot(ak);
-            if (!qe) qe = qc_insert(ak, d);
-            if (qe) {
-                if (cloR[i]) qe->red = 1;
-                if (gotM[i]) {
-                    if (!qe->mtx) qe->mtx = malloc(sizeof(int) * (size_t)(d * d));
-                    if (qe->mtx) memcpy(qe->mtx, mtxs[i], sizeof(int) * (size_t)(d * d));
-                }
-            }
-            *pn = cni[i]; *pm = cmi[i];
-            return true;
-        }
-    return false;
-}
-
 static int build_loop(int d, pseq *s)
 {
     axle root;
@@ -1171,11 +1031,8 @@ static int build_loop(int d, pseq *s)
                 if (cond_n[i] <= 0 || cond_n[i] > 2 * d) { good = false; break; }
             if (good && nsyms >= MAXSYM_ACTIVE) sym_full = true;
         }
-        bool sought = false;
-        if (!sym_full && F->depth < dmax_eff)
-            sought = seek_clofirst_child(&F->cur, &F->last_n, &F->last_t, &n, &m);
         if (F->depth >= dmax_eff || sym_full ||
-            (!sought && !pick_next_auto(&F->cur, F->last_n, F->last_t, &n, &m))) {
+            !pick_next_auto(&F->cur, F->last_n, F->last_t, &n, &m)) {
             tr("exhaust-cut", top, F->cnt_mark, s->cnt, F->depth);
             s->cnt = F->cnt_mark;          /* 整枝回溯 */
             nsyms = F->sym_mark;
