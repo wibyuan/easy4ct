@@ -116,7 +116,7 @@ def main():
     stride = max(1, len(frames) // max_frames)
     sample = frames[::stride][:max_frames]
 
-    tmp = "/home/wibyu/easy4ct/cert-generator/out-stagea/tmp.axle"
+    tmp = outcsv + ".tmpaxle"
     n_calls = n_to = n_red = 0
     with open(outcsv, "w", newline="") as f:
         w = csv.writer(f)
