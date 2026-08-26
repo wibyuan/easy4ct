@@ -778,12 +778,25 @@ static bool escf_pick(const axle *A, int d, int *pn, int *pm)
         Fp->esc_len = K;
         Fp->esc_pos = 0;
         Fp->esc_built = 1;
+        if (getenv("GEN_ESCF_DBG"))
+            fprintf(stderr, "[ESCF] top=%d 建表 K=%d elo0=%d mid0=%d 首5项:",
+                    g_top, K, elo0, mid0);
+        if (getenv("GEN_ESCF_DBG"))
+            for (int q = 0; q < K && q < 5; q++)
+                fprintf(stderr, " (%d,%d)t%d", Fp->esc_ln[q], Fp->esc_lm[q],
+                        Fp->esc_ln[640 + q]);
+        if (getenv("GEN_ESCF_DBG")) fprintf(stderr, "\n");
     }
     while (Fp->esc_pos < Fp->esc_len) {
         int n = Fp->esc_ln[Fp->esc_pos];
         int m = Fp->esc_lm[Fp->esc_pos];
         Fp->esc_pos++;
         if (cond_feasible(A, n, m)) {
+            static int dbg_p = -1;
+            if (dbg_p < 0) dbg_p = getenv("GEN_ESCF_DBG") != NULL;
+            if (dbg_p && Fp->esc_pos <= 3)
+                fprintf(stderr, "[ESCF] top=%d pick#%d -> (%d,%d)\n",
+                        g_top, Fp->esc_pos, n, m);
             *pn = n; *pm = m;
             return true;
         }
