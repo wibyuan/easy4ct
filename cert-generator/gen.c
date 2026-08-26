@@ -215,6 +215,7 @@ static const int RANK_NF[8] = {-5, -6, -7, -8, 6, 7, 8, 9};
 static int majorm_on = -1;   /* GEN_MAJORM 门控：秩为主序（先横后纵，消同顶点连升） */
 static int negfirst_on = -1; /* GEN_NEGFIRST 门控：MAJORM 下负轮前置 */
 static int hubpos_on = -1;   /* GEN_HUBPOS 门控：帽位（n>d）正优先（+6 先行） */
+static int extreme_on = -1;  /* GEN_EXTREME 门控：全轮辐极端化秩序（D精读§九） */
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -251,6 +252,33 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
         int i = (int)(rnd() % (unsigned)K);
         *pn = cn[i]; *pm = cm[i];
         return true;
+    }
+    /* GEN_EXTREME（极端化闭合原理，D精读笔记§九推导）：全部轮辐极端钉死优先，
+     * 帽/扇整体殿后且帽位正优先——毂盖只计轮辐电荷，中段开放 [6,8] 是昂贵根源。
+     * 三段全局序（每 (位置,m) 恰一次，游标严格其后，终止性同引理 3）：
+     *   轮辐{-5,+9,+8,-6,-7,-8,+6,+7} → 帽{+6,+7,+8,+9,-5..-8} → 扇{RANK 标准} */
+    if (extreme_on < 0) extreme_on = getenv("GEN_EXTREME") != NULL;
+    if (extreme_on) {
+        static const int SR[8] = {-5, 9, 8, -6, -7, -8, 6, 7};
+        static const int HR[8] = {6, 7, 8, 9, -5, -6, -7, -8};
+        static int ordn[600], ordm[600];
+        int K = 0;
+        for (int t = 0; t < 8; t++)
+            for (int i = 1; i <= d; i++) { ordn[K] = i; ordm[K] = SR[t]; K++; }
+        for (int t = 0; t < 8; t++)
+            for (int i = d + 1; i <= 2 * d; i++) { ordn[K] = i; ordm[K] = HR[t]; K++; }
+        for (int t = 0; t < 8; t++)
+            for (int i = 2 * d + 1; i <= 5 * d; i++) { ordn[K] = i; ordm[K] = RANK[t]; K++; }
+        int st = 0;
+        if (last_n > 0 && last_m != 0)
+            for (int q = 0; q < K; q++)
+                if (ordn[q] == last_n && ordm[q] == last_m) { st = q + 1; break; }
+        for (int q = st; q < K; q++)
+            if (cond_feasible(A, ordn[q], ordm[q])) {
+                if (skip > 0) { skip--; continue; }
+                *pn = ordn[q]; *pm = ordm[q]; return true;
+            }
+        return false;
     }
     /* GEN_MAJORM（秩为主序）：先整轮 +6 扫全部顶点，再 +7 轮……负条件殿后。
      * 对照 RSST 链骨架（present10 根链 C10..C5 各一击 +6 横向铺开，L3 即分叉
