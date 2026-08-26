@@ -216,6 +216,27 @@ static int majorm_on = -1;   /* GEN_MAJORM 门控：秩为主序（先横后纵�
 static int negfirst_on = -1; /* GEN_NEGFIRST 门控：MAJORM 下负轮前置 */
 static int hubpos_on = -1;   /* GEN_HUBPOS 门控：帽位（n>d）正优先（+6 先行） */
 static int extreme_on = -1;  /* GEN_EXTREME 门控：全轮辐极端化秩序（D精读§九） */
+static int escf_on = -1;     /* GEN_ESCF 门控：极端化导向排序（Stage B #002） */
+
+/* Stage B #002 子轴特征（O(d) 纯本地，无判定语义）：
+ * ext_lo = 下极端钉死轮辐数（low==upp<=5）
+ * mid_op = 开放中间态轮辐数（未钉死且区间与 [6,8] 相交）——
+ * 依据：stage-a-escape-report.md v2 特征回归，两树方向一致。 */
+static void escf_feat(const axle *A, int d, int *pelo, int *pmid)
+{
+    int elo = 0, mid = 0;
+    for (int i = 1; i <= d; i++) {
+        int lo = A->low[i], up = A->upp[i];
+        if (lo == up) {
+            if (up <= 5) elo++;
+        } else {
+            int a = lo < 6 ? 6 : lo, b = up < 8 ? up : 8;
+            if (a <= b) mid++;
+        }
+    }
+    *pelo = elo;
+    *pmid = mid;
+}
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
 
@@ -296,6 +317,61 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
         /* 每顶点秩表（同一秩索引下各顶点可有不同优先序）：
          * NEGFIRST 下轮辐/扇负前置；HUBPOS 时帽位改 +6 正优先。 */
 #define RKOF(nn) (negfirst_on ? (((hubpos_on) && (nn) > d) ? RANK : RANK_NF) : RANK)
+        /* GEN_ESCF（Stage B #002 极端化导向排序，Stage A1 数据支撑）：
+         * 子轴 ext_lo（下极端钉死轮辐数）增或 mid_open（开放 [6,8] 轮辐数）
+         * 减的候选优先。实现=以 MAJORM 原始全序为骨架、仅对未访问后缀做
+         * 稳定分层重排——终止性论证不变（原始序严格前进、可行性单调）。 */
+        if (escf_on < 0) escf_on = getenv("GEN_ESCF") != NULL;
+        if (escf_on) {
+            static int on[2400], om[2400], ot[2400], oi[2400];
+            int K = 0;
+            int sr0 = 0, n00 = 1;
+            if (last_n > 0 && last_m != 0) {
+                const int *C0 = RKOF(last_n);
+                while (sr0 < 8 && C0[sr0] != last_m) sr0++;
+                if (sr0 == 8) return false;
+                n00 = last_n + 1;
+            }
+            for (int r = sr0; r < 8; r++)
+                for (int n = (r == sr0 ? n00 : 1); n <= 5 * d; n++) {
+                    const int *T = RKOF(n);
+                    if (!cond_feasible(A, n, T[r])) continue;
+                    if (K >= 2400) break;
+                    on[K] = n; om[K] = T[r]; oi[K] = K; K++;
+                }
+            int elo0 = 0, mid0 = 0;
+            escf_feat(A, d, &elo0, &mid0);
+            for (int q = 0; q < K; q++) {
+                axle ch;
+                memcpy(&ch, A, sizeof(axle));
+                int lo = ch.low[on[q]], up = ch.upp[on[q]];
+                if (om[q] > 0) {
+                    if (lo >= om[q] || om[q] > up) continue;   /* 不可行兜底 */
+                    ch.low[on[q]] = om[q];
+                } else {
+                    if (lo > -om[q] || -om[q] >= up) continue;
+                    ch.upp[on[q]] = -om[q];
+                }
+                int el, md;
+                escf_feat(&ch, d, &el, &md);
+                ot[q] = (el > elo0 || md < mid0) ? 0 : 1;
+            }
+            /* 稳定插入排序：tier 升序，同 tier 保持原始序 */
+            for (int a = 1; a < K; a++) {
+                int tn = on[a], tm = om[a], tt = ot[a], ti = oi[a];
+                int b = a - 1;
+                while (b >= 0 && ot[b] > tt) {
+                    on[b + 1] = on[b]; om[b + 1] = om[b];
+                    ot[b + 1] = ot[b]; oi[b + 1] = oi[b];
+                    b--;
+                }
+                on[b + 1] = tn; om[b + 1] = tm; ot[b + 1] = tt; oi[b + 1] = ti;
+            }
+            if (K == 0) return false;
+            *pn = on[0]; *pm = om[0];
+            return true;
+        }
+        /* 每顶点秩表遍历（GEN_ESCF 关闭时的原路径） */
         int sr = 0, n0 = 1;
         if (last_n > 0 && last_m != 0) {
             const int *C0 = RKOF(last_n);
