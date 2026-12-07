@@ -12,7 +12,7 @@
 set -u
 F=${1:?用法: verify.sh <候选文件> [timeout秒]}
 T=${2:-300}
-ROOT=/home/wibyu/easy4ct
+ROOT=$(git -C "$(dirname -- "$0")" rev-parse --show-toplevel) || exit 9
 CODE="$ROOT/rsst/code"
 
 case "$F" in /*) ;; *) F="$(pwd)/$F" ;; esac
@@ -20,7 +20,9 @@ case "$F" in /*) ;; *) F="$(pwd)/$F" ;; esac
 D=$(dirname "$F")
 B=$(basename "$F")
 
-cd "$CODE"
+cd "$CODE" || exit 9
+exec 9>".gen.lock"
+flock -n 9 || { echo "验证目录正在使用: $CODE" >&2; exit 8; }
 
 timeout "$T" "$ROOT/cert-verifier/verify_rv" "$F" > "$D/$B.rv.log" 2>&1
 RC1=$?
@@ -28,9 +30,12 @@ timeout "$T" "$CODE/discharge" "$F" > "$D/$B.orig.log" 2>&1
 RC2=$?
 
 echo "rv-exit=$RC1 original-exit=$RC2"
-echo "rv : $(tail -1 "$D/$B.rv.log")"
-echo "org: $(tail -1 "$D/$B.orig.log")"
-if [ "$RC1" = 0 ] && [ "$RC2" = 0 ]; then
+RV_LAST=$(tail -n 1 "$D/$B.rv.log")
+ORIG_LAST=$(tail -n 1 "$D/$B.orig.log")
+echo "rv : $RV_LAST"
+echo "org: $ORIG_LAST"
+if [ "$RC1" = 0 ] && [ "$RC2" = 0 ] &&
+   [ "$RV_LAST" = "$F verified." ] && [ "$ORIG_LAST" = "$F verified." ]; then
     echo "VERDICT: PASS（双验收）"
     exit 0
 fi

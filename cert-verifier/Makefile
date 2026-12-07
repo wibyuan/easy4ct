@@ -16,8 +16,9 @@ verify_rv: rv_discharge.o
 	$(CC) -O2 rv_discharge.o -o verify_rv
 
 check: verify_rv
+	cd "$(abspath ../rsst/code)" && exec 9>.gen.lock && flock -n 9 && \
 	for f in present7 present8 present9 present10 present11; do \
-	  (cd ../rsst/code && ../../cert-verifier/verify_rv $$f 2>/dev/null | tail -1); \
+	  "$(abspath verify_rv)" "$$f" || exit $$?; \
 	done
 
 clean:

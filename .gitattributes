@@ -1,0 +1,5 @@
+/rsst/code/rules text eol=lf
+/rsst/code/unavoidable.conf text eol=lf
+/rsst/code/present[0-9]* text eol=lf
+/cert-generator/found/present*-gen text eol=lf
+/cert-generator/verify.sh text eol=lf
