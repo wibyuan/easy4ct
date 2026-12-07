@@ -218,9 +218,11 @@ static int hubpos_on = -1;   /* GEN_HUBPOS 门控：帽位（n>d）正优先（+
 static int extreme_on = -1;  /* GEN_EXTREME 门控：全轮辐极端化秩序（D精读§九） */
 static int escf_on = -1;     /* GEN_ESCF 门控：极端化导向排序（Stage B #002） */
 static int escf_mode = -1;   /* GEN_ESCF_MODE=pos：tier0 仅限正条件（保负前置语法） */
+static int fangain_on = -1;  /* GEN_FANGAIN 门控：最坏分支骨架扇量下降 */
 
 /* 定义于帧栈声明之后（需访问 stk2/g_top 存取帧内物化列表） */
 static bool escf_pick(const axle *A, int d, int *pn, int *pm);
+static bool fangain_pick(const axle *A, int d, int *pn, int *pm);
 
 /* Stage B #002 子轴特征（O(d) 纯本地，无判定语义）：
  * ext_lo = 下极端钉死轮辐数（low==upp<=5）
@@ -240,6 +242,24 @@ static void escf_feat(const axle *A, int d, int *pelo, int *pmid)
     }
     *pelo = elo;
     *pmid = mid;
+}
+
+/* 骨架扇量。Getadjmat/DoFan 只使用轮辐上界：u=5,6,7,8 分别产生
+ * 0,1,2,3 层扇形，u=12 表示开放且不调用 DoFan。 */
+static int fan_volume(const axle *A, int d)
+{
+    int total = 0;
+    for (int i = 1; i <= d; i++)
+        if (A->upp[i] <= 8) total += A->upp[i] - 5;
+    return total;
+}
+
+static int fan_gain(const axle *A, int d, int n, int m)
+{
+    axle current = apply_neg(A, n, m);
+    axle child = apply_c(A, n, m);
+    return 2 * fan_volume(A, d)
+        - fan_volume(&current, d) - fan_volume(&child, d);
 }
 static unsigned long long g_rng = 0;
 static int rnd_on = -1;
@@ -330,6 +350,10 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
         if (escf_mode < 0) {
             const char *em = getenv("GEN_ESCF_MODE");
             escf_mode = (em != NULL && em[0] == 'p');
+        }
+        if (fangain_on < 0) fangain_on = getenv("GEN_FANGAIN") != NULL;
+        if (fangain_on) {
+            return fangain_pick(A, d, pn, pm);
         }
         if (escf_on) {
             /* 实现在 escf_pick（定义于帧栈之后；需访问 stk2/g_top） */
@@ -697,6 +721,8 @@ typedef struct {
                                 * 幽灵残值会进入对称源 T（S 拒绝根因，2026-08-25） */
     int esc_built, esc_len, esc_pos;   /* #002：帧入口物化的分层候选列表（GEN_ESCF） */
     int esc_ln[1280], esc_lm[640];     /* ln 高段暂存 tier；容量 ≥ 5·d·8=480（K≤640 段+640 tier 段） */
+    int fan_built, fan_len, fan_pos;
+    int fan_ln[640], fan_lm[640], fan_score[640];
 } frame;
 
 static frame stk2[DEPTH_MAX + 4];
@@ -798,6 +824,62 @@ static bool escf_pick(const axle *A, int d, int *pn, int *pm)
                 fprintf(stderr, "[ESCF] top=%d pick#%d -> (%d,%d)\n",
                         g_top, Fp->esc_pos, n, m);
             *pn = n; *pm = m;
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Bone-fan ordering.  The list is complete at frame entry, then sorted by
+ * the exact change in the two-branch skeleton fan volume.  Candidate validity
+ * is rechecked when consumed because the current axle may have tightened
+ * while the same frame was revisited. */
+static bool fangain_pick(const axle *A, int d, int *pn, int *pm)
+{
+    frame *Fp = &stk2[g_top];
+    if (!Fp->fan_built) {
+        int K = 0;
+        for (int r = 0; r < 8; r++)
+            for (int n = 1; n <= 5 * d; n++) {
+                const int *T = (negfirst_on
+                                ? (((hubpos_on) && (n) > d) ? RANK : RANK_NF)
+                                : RANK);
+                if (!cond_feasible(A, n, T[r])) continue;
+                if (K >= 640) break;
+                Fp->fan_ln[K] = n;
+                Fp->fan_lm[K] = T[r];
+                Fp->fan_score[K] = fan_gain(A, d, n, T[r]);
+                K++;
+            }
+        /* Stable insertion sort preserves the existing rank order on ties. */
+        for (int a = 1; a < K; a++) {
+            int tn = Fp->fan_ln[a], tm = Fp->fan_lm[a];
+            int ts = Fp->fan_score[a], b = a - 1;
+            while (b >= 0 && Fp->fan_score[b] < ts) {
+                Fp->fan_ln[b + 1] = Fp->fan_ln[b];
+                Fp->fan_lm[b + 1] = Fp->fan_lm[b];
+                Fp->fan_score[b + 1] = Fp->fan_score[b];
+                b--;
+            }
+            Fp->fan_ln[b + 1] = tn;
+            Fp->fan_lm[b + 1] = tm;
+            Fp->fan_score[b + 1] = ts;
+        }
+        Fp->fan_len = K;
+        Fp->fan_pos = 0;
+        Fp->fan_built = 1;
+        if (getenv("GEN_FANGAIN_DBG"))
+            fprintf(stderr, "[FANGAIN] top=%d K=%d base=%d first=(%d,%d) gain=%d\n",
+                    g_top, K, fan_volume(A, d), K ? Fp->fan_ln[0] : 0,
+                    K ? Fp->fan_lm[0] : 0, K ? Fp->fan_score[0] : 0);
+    }
+    while (Fp->fan_pos < Fp->fan_len) {
+        int n = Fp->fan_ln[Fp->fan_pos];
+        int m = Fp->fan_lm[Fp->fan_pos];
+        Fp->fan_pos++;
+        if (cond_feasible(A, n, m)) {
+            *pn = n;
+            *pm = m;
             return true;
         }
     }

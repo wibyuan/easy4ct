@@ -17,7 +17,7 @@
 set -eu
 D=${1:?用法: run.sh <d> [timeout秒] [canddir]}
 T=${2:-600}
-ROOT=/home/wibyu/easy4ct
+ROOT=$(git -C "$(dirname -- "$0")" rev-parse --show-toplevel) || exit 9
 CODE="$ROOT/rsst/code"
 OUT=${3:-$ROOT/cert-generator/out}
 
