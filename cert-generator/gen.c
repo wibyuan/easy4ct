@@ -223,6 +223,7 @@ static int fangain_on = -1;  /* GEN_FANGAIN 门控：最坏分支骨架扇量下
 /* 定义于帧栈声明之后（需访问 stk2/g_top 存取帧内物化列表） */
 static bool escf_pick(const axle *A, int d, int *pn, int *pm);
 static bool fangain_pick(const axle *A, int d, int *pn, int *pm);
+static bool peel_pick(const axle *A, bool use_edges, int *pn, int *pm);
 
 /* Stage B #002 子轴特征（O(d) 纯本地，无判定语义）：
  * ext_lo = 下极端钉死轮辐数（low==upp<=5）
@@ -399,6 +400,14 @@ static bool pick_next_ext(const axle *A, int last_n, int last_m, int skip,
 static int ext_mode = -1;   /* GEN_EXT 门控 */
 static bool pick_next_auto(const axle *A, int last_n, int last_m, int *pn, int *pm)
 {
+    const char *peel = getenv("GEN_PEEL");
+    if (peel) {
+        if (strcmp(peel, "plain") != 0 && strcmp(peel, "edge") != 0) {
+            fprintf(stderr, "GEN_PEEL must be plain or edge\n");
+            exit(2);
+        }
+        return peel_pick(A, strcmp(peel, "edge") == 0, pn, pm);
+    }
     if (ext_mode < 0) ext_mode = getenv("GEN_EXT") != NULL;
     if (ext_mode) return pick_next_ext(A, last_n, last_m, 0, pn, pm);
     return pick_next(A, last_n, last_m, pn, pm);
@@ -782,10 +791,56 @@ typedef struct {
     int esc_ln[1280], esc_lm[640];     /* ln 高段暂存 tier；容量 ≥ 5·d·8=480（K≤640 段+640 tier 段） */
     int fan_built, fan_len, fan_pos;
     int fan_ln[640], fan_lm[640], fan_score[640];
+    unsigned char peel_tried[ADJ_MAX];
 } frame;
 
 static frame stk2[DEPTH_MAX + 4];
 static int g_top;   /* 哨兵转储用：build_loop 每轮同步 */
+
+/* On the fixed wheel skeleton, count newly indexable unordered edges when
+ * a position's upper degree first drops to at most eight (GetEdgelist).
+ * Fan edges, whose presence depends on the axle, are excluded. */
+static int wheel_edge_gain(const axle *A, int d, int n)
+{
+    if (n > 2 * d || A->upp[n] <= 8) return 0;
+    if (n > d) {
+        int i = n - d;
+        return (A->upp[i] <= 8) + (A->upp[i % d + 1] <= 8);
+    }
+    int prev = (n == 1) ? d : n - 1;
+    int next = n % d + 1;
+    return 1 + (A->upp[prev] <= 8) + (A->upp[next] <= 8)
+             + (A->upp[d + prev] <= 8) + (A->upp[d + n] <= 8);
+}
+
+/* Peel the least unresolved degree class around the wheel. Try every legal
+ * orientation on backtracking. A frame owns its own tried set, so tightening
+ * the axle may expose new fan vertices without invalidating the cursor. */
+static bool peel_pick(const axle *A, bool use_edges, int *pn, int *pm)
+{
+    frame *F = &stk2[g_top];
+    int d = A->low[0];
+    for (int rank = 0; rank < 8; rank++) {
+        int m = rank < 4 ? -(5 + rank) : 6 + (rank - 4);
+        unsigned bit = 1u << rank;
+        int best = 0, gain = -1;
+        for (int n = 1; n <= 5 * d; n++) {
+            if ((F->peel_tried[n] & bit) || !cond_feasible(A, n, m)) continue;
+            int value = use_edges && m < 0 ? wheel_edge_gain(A, d, n) : 0;
+            if (value > gain) {
+                best = n;
+                gain = value;
+            }
+        }
+        if (best) {
+            F->peel_tried[best] |= bit;
+            *pn = best;
+            *pm = m;
+            return true;
+        }
+    }
+    return false;
+}
 
 static void dbg_dump_frames(void)
 {
