@@ -694,6 +694,65 @@ static int build_hubcap(int d, const int *mtx, hubcap *H, long *ptotal)
     return 0;
 }
 
+/* A double cover decomposes into singletons, doubled pairs and cycles.
+ * Orient each component to obtain a permutation. A fixed point pays 2L_ii.
+ * Each other arc pays the cheaper certified orientation of its pair. */
+static int cycle_hubcap(int d, const int *mtx, hubcap *H, long *ptotal)
+{
+    int cost[D_MAX][D_MAX], edge_x[D_MAX][D_MAX];
+    for (int i = 0; i < d; i++) {
+        for (int j = 0; j < d; j++) {
+            int x = i, y = j;
+            int forward = mtx[i * d + j], reverse = mtx[j * d + i];
+            if (reverse >= 0 && (forward < 0 || reverse < forward)) {
+                x = j;
+                y = i;
+            }
+            edge_x[i][j] = x;
+            cost[i][j] = (i == j ? 2 : 1) * mtx[x * d + y];
+        }
+    }
+
+    long best[1 << D_MAX];
+    int last[1 << D_MAX], next[D_MAX];
+    unsigned full = (1u << d) - 1;
+    for (unsigned used = 0; used <= full; used++) best[used] = -1;
+    best[0] = 0;
+    for (unsigned used = 0; used < full; used++) {
+        if (best[used] < 0) continue;
+        int row = __builtin_popcount(used);
+        for (int col = 0; col < d; col++) {
+            unsigned bit = 1u << col;
+            if ((used & bit) || cost[row][col] < 0) continue;
+            long trial = best[used] + cost[row][col];
+            unsigned with = used | bit;
+            if (best[with] < 0 || trial < best[with]) {
+                best[with] = trial;
+                last[with] = col;
+            }
+        }
+    }
+    *ptotal = best[full];
+    if (*ptotal < 0 || *ptotal > 20L * (d - 6) + 1) return -1;
+    unsigned used = full;
+    for (int row = d - 1; row >= 0; row--) {
+        next[row] = last[used];
+        used ^= 1u << next[row];
+    }
+    H->ntri = 0;
+    for (int i = 0; i < d; i++) {
+        int j = next[i];
+        /* Both copies of a doubled pair are serialized as one triple. */
+        if (j < i && next[j] == i) continue;
+        int x = edge_x[i][j], y = (x == i) ? j : i;
+        int k = H->ntri++;
+        H->x[k] = x + 1;
+        H->y[k] = y + 1;
+        H->v[k] = mtx[x * d + y];
+    }
+    return 0;
+}
+
 /* ── 叶级对抗在环：前缀渐进构造（事件循环）。
  * 利用对抗器"逐行处理、首错即停"的特性：每次追加一个处置叶后 fight，
  * 错误行号 == 占位 Q.E.D. 行号 ⟹ 前缀全部有效（该叶被对抗器接受）；
@@ -1219,7 +1278,10 @@ static int build_loop(int d, pseq *s)
             if (qe->mtx[0] >= 0) {
                 hubcap H;
                 long total = 0;
-                if (build_hubcap(d, qe->mtx, &H, &total) == 0) {
+                int cover = build_hubcap(d, qe->mtx, &H, &total);
+                if (cover != 0 && getenv("GEN_CYCLE_COVER"))
+                    cover = cycle_hubcap(d, qe->mtx, &H, &total);
+                if (cover == 0) {
                     pline l = { .lvl = F->depth, .kind = K_H };
                     l.ntri = H.ntri;
                     for (int i = 0; i < H.ntri; i++) { l.x[i] = H.x[i]; l.y[i] = H.y[i]; l.v[i] = H.v[i]; }
