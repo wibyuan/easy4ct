@@ -13,7 +13,7 @@ set -u
 F=${1:?用法: verify.sh <候选文件> [timeout秒]}
 T=${2:-300}
 ROOT=$(git -C "$(dirname -- "$0")" rev-parse --show-toplevel) || exit 9
-CODE="$ROOT/rsst/code"
+CODE=$(realpath -- "${GEN_INPUT_DIR:-$ROOT/rsst/code}") || exit 9
 
 case "$F" in /*) ;; *) F="$(pwd)/$F" ;; esac
 [ -f "$F" ] || { echo "无此文件: $F" >&2; exit 9; }
@@ -26,7 +26,7 @@ flock -n 9 || { echo "验证目录正在使用: $CODE" >&2; exit 8; }
 
 timeout "$T" "$ROOT/cert-verifier/verify_rv" "$F" > "$D/$B.rv.log" 2>&1
 RC1=$?
-timeout "$T" "$CODE/discharge" "$F" > "$D/$B.orig.log" 2>&1
+timeout "$T" "$ROOT/rsst/code/discharge" "$F" > "$D/$B.orig.log" 2>&1
 RC2=$?
 
 echo "rv-exit=$RC1 original-exit=$RC2"
