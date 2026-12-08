@@ -1,0 +1,27 @@
+{
+  "reused_prefix_lines": 6001,
+  "added_path": [
+    [
+      2,
+      8
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      12,
+      -5
+    ]
+  ],
+  "local_instructions": [
+    "L9 C 4 -6",
+    "L10 H (1,6,6) (2,2,1) (3,3,3) (4,5,5) (7,8,5)",
+    "L9 H (1,1,3) (2,2,1) (3,3,2) (4,6,7) (5,5,0) (7,8,5)"
+  ],
+  "expected_incomplete_at": 6008,
+  "expected_next_level": 8,
+  "sha256": "15ce18510f75c16dfc8d578bc443ac21c3b83d9479d263784fb0185117aad342",
+  "rv_exit": 6,
+  "original_exit": 6
+}
