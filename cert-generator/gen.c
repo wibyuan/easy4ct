@@ -29,7 +29,6 @@
 #define D_MIN 7
 #define D_MAX 11
 #define DEPTH_MAX 11             /* discharge accepts levels 0 through MAXLEV-1. */
-#define DEFAULT_DEPTH 9
 #define ADJ_MAX 64               /* 轴数组尺寸（rv CARTVERT=5*MAXVAL+2=62） */
 #define MAXOUTLETS 110
 #define MAXSYM_ACTIVE 50    /* rv MAXSYM：活跃对称记录上限，超出即对抗器 Error */
@@ -1071,22 +1070,23 @@ static mkey axle_sig(const axle *A, uint64_t salt)
  *   nosym   — 禁用 S 对称叶
  *   norpred — 禁用 R 的本地预判（每节点盲 probe R 行）
  *   noh     — 禁用 H 毂盖叶
- *   depth10/depth11 — deepest leaf level; legacy depth12 allows all 12 levels
+ *   depth9/depth10/depth11 — deepest leaf level; legacy depth12 allows all 12 levels
  * 未列出的项保持默认全开。用于控制变量验证各模块贡献。 ── */
 static int ab_no_sym, ab_no_rpred, ab_no_h;
-static int ab_depth_max = DEFAULT_DEPTH;
+static int ab_depth_max = DEPTH_MAX;
 static void ablation_init(void)
 {
     const char *e = getenv("GEN_ABL");
-    if (!e) return;
-    if (strstr(e, "nosym")) ab_no_sym = 1;
-    if (strstr(e, "norpred")) ab_no_rpred = 1;
-    if (strstr(e, "noh")) ab_no_h = 1;
-    if (strstr(e, "depth10")) ab_depth_max = 10;
-    if (strstr(e, "depth11") || strstr(e, "depth12")) ab_depth_max = DEPTH_MAX;
-    fprintf(stderr, "[abl] nosym=%d norpred=%d noh=%d depth<%d\n",
-            ab_no_sym, ab_no_rpred, ab_no_h,
-            ab_depth_max);
+    if (e) {
+        if (strstr(e, "nosym")) ab_no_sym = 1;
+        if (strstr(e, "norpred")) ab_no_rpred = 1;
+        if (strstr(e, "noh")) ab_no_h = 1;
+        if (strstr(e, "depth9")) ab_depth_max = 9;
+        if (strstr(e, "depth10")) ab_depth_max = 10;
+        if (strstr(e, "depth11") || strstr(e, "depth12")) ab_depth_max = DEPTH_MAX;
+        fprintf(stderr, "[abl] nosym=%d norpred=%d noh=%d\n", ab_no_sym, ab_no_rpred, ab_no_h);
+    }
+    fprintf(stderr, "max_leaf_level=%d\n", ab_depth_max);
 }
 
 /* 追加一行 → 补占位 Q.E.D. → fight。返回：1=该行被接受（错误落在占位行），
