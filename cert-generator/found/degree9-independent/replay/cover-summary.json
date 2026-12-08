@@ -1,0 +1,19 @@
+{
+  "degree": 9,
+  "source": "cert-generator/found/present9-gen",
+  "c_stride": 1,
+  "C_in_source": 2205,
+  "counts": {
+    "C_priced": 2205,
+    "C_newly_closable": 154
+  },
+  "first_witness": {
+    "line": 162,
+    "level": 8,
+    "kind": "C",
+    "pairs": 62,
+    "cycles": 61,
+    "budget": 61,
+    "emitted": []
+  }
+}
