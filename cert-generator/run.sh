@@ -26,6 +26,7 @@ for f in "$ROOT/cert-generator/gen" "$ROOT/cert-verifier/verify_rv" "$ROOT/rsst/
 done
 [ -d "$CODE" ] || { echo "缺少 $CODE" >&2; exit 9; }
 mkdir -p "$OUT"
+OUT=$(realpath -- "$OUT")
 
 # 铁律 0：重建（失败即中止，绝不跑旧二进制）
 # 铁律 5：脏源拒绝——gen.c 相对 HEAD 有未提交修改即拒跑。规则 5（细粒度
