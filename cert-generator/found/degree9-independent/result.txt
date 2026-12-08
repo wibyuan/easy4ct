@@ -1,0 +1,8 @@
+degree=9
+selection=edge
+cover=cycles
+search_exit=0
+search_seconds=3004
+lines=3633
+sha256=8e70bafb1add038961eaf373c529984854bf5e22aa675a09da82a88b4d732bfe
+[stats] probes=2519 accepts=2518 maxlen=3630 | rej H1=0 H2=0 S=0 R=0

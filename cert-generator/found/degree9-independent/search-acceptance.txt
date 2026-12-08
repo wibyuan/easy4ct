@@ -1,0 +1,4 @@
+rv-exit=0 original-exit=0
+rv : /mnt/c/Data/docs/阚海斌-曦源计划/output/repository-review-20261024/easy4ct/cert-generator/out-trial-9-edge-cycles.DEDfse/pgen-9.26800 verified.
+org: /mnt/c/Data/docs/阚海斌-曦源计划/output/repository-review-20261024/easy4ct/cert-generator/out-trial-9-edge-cycles.DEDfse/pgen-9.26800 verified.
+VERDICT: PASS（双验收）

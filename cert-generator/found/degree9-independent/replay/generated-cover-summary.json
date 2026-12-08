@@ -1,0 +1,65 @@
+{
+  "degree": 9,
+  "source": "cert-generator/found/degree9-independent/present9",
+  "c_stride": 0,
+  "C_in_source": 1815,
+  "counts": {
+    "H_priced": 74,
+    "H_newly_closable": 74
+  },
+  "first_witness": {
+    "line": 170,
+    "level": 8,
+    "kind": "H",
+    "pairs": 62,
+    "cycles": 61,
+    "budget": 61,
+    "emitted": [
+      [
+        1,
+        1,
+        4
+      ],
+      [
+        2,
+        2,
+        5
+      ],
+      [
+        3,
+        3,
+        5
+      ],
+      [
+        4,
+        4,
+        4
+      ],
+      [
+        5,
+        5,
+        1
+      ],
+      [
+        6,
+        6,
+        3
+      ],
+      [
+        7,
+        9,
+        6
+      ],
+      [
+        8,
+        7,
+        6
+      ],
+      [
+        9,
+        8,
+        5
+      ]
+    ]
+  }
+}

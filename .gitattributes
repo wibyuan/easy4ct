@@ -2,4 +2,7 @@
 /rsst/code/unavoidable.conf text eol=lf
 /rsst/code/present[0-9]* text eol=lf
 /cert-generator/found/present*-gen text eol=lf
+/cert-generator/found/degree9-independent/present9 text eol=lf whitespace=-blank-at-eol
+/cert-generator/degree-trial.sh text eol=lf
+/cert-generator/run.sh text eol=lf
 /cert-generator/verify.sh text eol=lf
