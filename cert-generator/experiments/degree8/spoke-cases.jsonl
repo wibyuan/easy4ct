@@ -1,0 +1,256 @@
+{"mask": 0, "spokes_equal_to_six": [], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 0, "cycles": 0, "outcome": "H"}
+{"mask": 1, "spokes_equal_to_six": [1], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 8, "cycles": 8, "outcome": "H"}
+{"mask": 2, "spokes_equal_to_six": [2], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 8, "cycles": 8, "outcome": "H"}
+{"mask": 3, "spokes_equal_to_six": [1, 2], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 14, "cycles": 14, "outcome": "H"}
+{"mask": 4, "spokes_equal_to_six": [3], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 8, "cycles": 8, "outcome": "H"}
+{"mask": 5, "spokes_equal_to_six": [1, 3], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 6, "spokes_equal_to_six": [2, 3], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 14, "cycles": 14, "outcome": "H"}
+{"mask": 7, "spokes_equal_to_six": [1, 2, 3], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 20, "cycles": 20, "outcome": "H"}
+{"mask": 8, "spokes_equal_to_six": [4], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 8, "cycles": 8, "outcome": "H"}
+{"mask": 9, "spokes_equal_to_six": [1, 4], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 10, "spokes_equal_to_six": [2, 4], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 11, "spokes_equal_to_six": [1, 2, 4], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 12, "spokes_equal_to_six": [3, 4], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 14, "cycles": 14, "outcome": "H"}
+{"mask": 13, "spokes_equal_to_six": [1, 3, 4], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 14, "spokes_equal_to_six": [2, 3, 4], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 20, "cycles": 20, "outcome": "H"}
+{"mask": 15, "spokes_equal_to_six": [1, 2, 3, 4], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 16, "spokes_equal_to_six": [5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 8, "cycles": 8, "outcome": "H"}
+{"mask": 17, "spokes_equal_to_six": [1, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 18, "spokes_equal_to_six": [2, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 19, "spokes_equal_to_six": [1, 2, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 20, "spokes_equal_to_six": [3, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 21, "spokes_equal_to_six": [1, 3, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 22, "spokes_equal_to_six": [2, 3, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 23, "spokes_equal_to_six": [1, 2, 3, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 24, "spokes_equal_to_six": [4, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 14, "cycles": 14, "outcome": "H"}
+{"mask": 25, "spokes_equal_to_six": [1, 4, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 26, "spokes_equal_to_six": [2, 4, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 27, "spokes_equal_to_six": [1, 2, 4, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 28, "spokes_equal_to_six": [3, 4, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 20, "cycles": 20, "outcome": "H"}
+{"mask": 29, "spokes_equal_to_six": [1, 3, 4, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 30, "spokes_equal_to_six": [2, 3, 4, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 31, "spokes_equal_to_six": [1, 2, 3, 4, 5], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 32, "spokes_equal_to_six": [6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 8, "cycles": 8, "outcome": "H"}
+{"mask": 33, "spokes_equal_to_six": [1, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 34, "spokes_equal_to_six": [2, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 35, "spokes_equal_to_six": [1, 2, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 36, "spokes_equal_to_six": [3, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 37, "spokes_equal_to_six": [1, 3, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 38, "spokes_equal_to_six": [2, 3, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 39, "spokes_equal_to_six": [1, 2, 3, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 40, "spokes_equal_to_six": [4, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 41, "spokes_equal_to_six": [1, 4, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 42, "spokes_equal_to_six": [2, 4, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 43, "spokes_equal_to_six": [1, 2, 4, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 44, "spokes_equal_to_six": [3, 4, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 45, "spokes_equal_to_six": [1, 3, 4, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 46, "spokes_equal_to_six": [2, 3, 4, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 47, "spokes_equal_to_six": [1, 2, 3, 4, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 48, "spokes_equal_to_six": [5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 14, "cycles": 14, "outcome": "H"}
+{"mask": 49, "spokes_equal_to_six": [1, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 50, "spokes_equal_to_six": [2, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 51, "spokes_equal_to_six": [1, 2, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 52, "spokes_equal_to_six": [3, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 53, "spokes_equal_to_six": [1, 3, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 54, "spokes_equal_to_six": [2, 3, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 55, "spokes_equal_to_six": [1, 2, 3, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 56, "spokes_equal_to_six": [4, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 20, "cycles": 20, "outcome": "H"}
+{"mask": 57, "spokes_equal_to_six": [1, 4, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 58, "spokes_equal_to_six": [2, 4, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 59, "spokes_equal_to_six": [1, 2, 4, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 60, "spokes_equal_to_six": [3, 4, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 61, "spokes_equal_to_six": [1, 3, 4, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 62, "spokes_equal_to_six": [2, 3, 4, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 63, "spokes_equal_to_six": [1, 2, 3, 4, 5, 6], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 64, "spokes_equal_to_six": [7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 8, "cycles": 8, "outcome": "H"}
+{"mask": 65, "spokes_equal_to_six": [1, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 66, "spokes_equal_to_six": [2, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 67, "spokes_equal_to_six": [1, 2, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 68, "spokes_equal_to_six": [3, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 69, "spokes_equal_to_six": [1, 3, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 70, "spokes_equal_to_six": [2, 3, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 71, "spokes_equal_to_six": [1, 2, 3, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 72, "spokes_equal_to_six": [4, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 73, "spokes_equal_to_six": [1, 4, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 74, "spokes_equal_to_six": [2, 4, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 75, "spokes_equal_to_six": [1, 2, 4, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 76, "spokes_equal_to_six": [3, 4, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 77, "spokes_equal_to_six": [1, 3, 4, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 78, "spokes_equal_to_six": [2, 3, 4, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 79, "spokes_equal_to_six": [1, 2, 3, 4, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 80, "spokes_equal_to_six": [5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 81, "spokes_equal_to_six": [1, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 82, "spokes_equal_to_six": [2, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 83, "spokes_equal_to_six": [1, 2, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 84, "spokes_equal_to_six": [3, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 85, "spokes_equal_to_six": [1, 3, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 86, "spokes_equal_to_six": [2, 3, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 87, "spokes_equal_to_six": [1, 2, 3, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 88, "spokes_equal_to_six": [4, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 89, "spokes_equal_to_six": [1, 4, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 90, "spokes_equal_to_six": [2, 4, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 91, "spokes_equal_to_six": [1, 2, 4, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 92, "spokes_equal_to_six": [3, 4, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 93, "spokes_equal_to_six": [1, 3, 4, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 94, "spokes_equal_to_six": [2, 3, 4, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 95, "spokes_equal_to_six": [1, 2, 3, 4, 5, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 38, "cycles": 38, "outcome": "H"}
+{"mask": 96, "spokes_equal_to_six": [6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 14, "cycles": 14, "outcome": "H"}
+{"mask": 97, "spokes_equal_to_six": [1, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 98, "spokes_equal_to_six": [2, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 99, "spokes_equal_to_six": [1, 2, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 100, "spokes_equal_to_six": [3, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 101, "spokes_equal_to_six": [1, 3, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 102, "spokes_equal_to_six": [2, 3, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 103, "spokes_equal_to_six": [1, 2, 3, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 104, "spokes_equal_to_six": [4, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 105, "spokes_equal_to_six": [1, 4, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 106, "spokes_equal_to_six": [2, 4, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 107, "spokes_equal_to_six": [1, 2, 4, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 108, "spokes_equal_to_six": [3, 4, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 109, "spokes_equal_to_six": [1, 3, 4, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 110, "spokes_equal_to_six": [2, 3, 4, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 111, "spokes_equal_to_six": [1, 2, 3, 4, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 112, "spokes_equal_to_six": [5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 20, "cycles": 20, "outcome": "H"}
+{"mask": 113, "spokes_equal_to_six": [1, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 114, "spokes_equal_to_six": [2, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 115, "spokes_equal_to_six": [1, 2, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 116, "spokes_equal_to_six": [3, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 117, "spokes_equal_to_six": [1, 3, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 118, "spokes_equal_to_six": [2, 3, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 119, "spokes_equal_to_six": [1, 2, 3, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 40, "cycles": 40, "outcome": "H"}
+{"mask": 120, "spokes_equal_to_six": [4, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 121, "spokes_equal_to_six": [1, 4, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 122, "spokes_equal_to_six": [2, 4, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 123, "spokes_equal_to_six": [1, 2, 4, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 124, "spokes_equal_to_six": [3, 4, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 125, "spokes_equal_to_six": [1, 3, 4, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 38, "cycles": 38, "outcome": "H"}
+{"mask": 126, "spokes_equal_to_six": [2, 3, 4, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 127, "spokes_equal_to_six": [1, 2, 3, 4, 5, 6, 7], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 42, "cycles": 42, "outcome": "open"}
+{"mask": 128, "spokes_equal_to_six": [8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 8, "cycles": 8, "outcome": "H"}
+{"mask": 129, "spokes_equal_to_six": [1, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 14, "cycles": 14, "outcome": "H"}
+{"mask": 130, "spokes_equal_to_six": [2, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 131, "spokes_equal_to_six": [1, 2, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 20, "cycles": 20, "outcome": "H"}
+{"mask": 132, "spokes_equal_to_six": [3, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 133, "spokes_equal_to_six": [1, 3, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 134, "spokes_equal_to_six": [2, 3, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 135, "spokes_equal_to_six": [1, 2, 3, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 136, "spokes_equal_to_six": [4, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 137, "spokes_equal_to_six": [1, 4, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 138, "spokes_equal_to_six": [2, 4, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 139, "spokes_equal_to_six": [1, 2, 4, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 140, "spokes_equal_to_six": [3, 4, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 141, "spokes_equal_to_six": [1, 3, 4, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 142, "spokes_equal_to_six": [2, 3, 4, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 143, "spokes_equal_to_six": [1, 2, 3, 4, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 144, "spokes_equal_to_six": [5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 145, "spokes_equal_to_six": [1, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 146, "spokes_equal_to_six": [2, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 147, "spokes_equal_to_six": [1, 2, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 148, "spokes_equal_to_six": [3, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 149, "spokes_equal_to_six": [1, 3, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 150, "spokes_equal_to_six": [2, 3, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 151, "spokes_equal_to_six": [1, 2, 3, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 152, "spokes_equal_to_six": [4, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 153, "spokes_equal_to_six": [1, 4, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 154, "spokes_equal_to_six": [2, 4, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 155, "spokes_equal_to_six": [1, 2, 4, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 156, "spokes_equal_to_six": [3, 4, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 157, "spokes_equal_to_six": [1, 3, 4, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 158, "spokes_equal_to_six": [2, 3, 4, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 159, "spokes_equal_to_six": [1, 2, 3, 4, 5, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 160, "spokes_equal_to_six": [6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 16, "cycles": 16, "outcome": "H"}
+{"mask": 161, "spokes_equal_to_six": [1, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 162, "spokes_equal_to_six": [2, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 163, "spokes_equal_to_six": [1, 2, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 164, "spokes_equal_to_six": [3, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 165, "spokes_equal_to_six": [1, 3, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 166, "spokes_equal_to_six": [2, 3, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 167, "spokes_equal_to_six": [1, 2, 3, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 168, "spokes_equal_to_six": [4, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 169, "spokes_equal_to_six": [1, 4, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 170, "spokes_equal_to_six": [2, 4, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 171, "spokes_equal_to_six": [1, 2, 4, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 172, "spokes_equal_to_six": [3, 4, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 173, "spokes_equal_to_six": [1, 3, 4, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 174, "spokes_equal_to_six": [2, 3, 4, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 175, "spokes_equal_to_six": [1, 2, 3, 4, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 38, "cycles": 38, "outcome": "H"}
+{"mask": 176, "spokes_equal_to_six": [5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 177, "spokes_equal_to_six": [1, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 178, "spokes_equal_to_six": [2, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 179, "spokes_equal_to_six": [1, 2, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 180, "spokes_equal_to_six": [3, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 181, "spokes_equal_to_six": [1, 3, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 182, "spokes_equal_to_six": [2, 3, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 183, "spokes_equal_to_six": [1, 2, 3, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 184, "spokes_equal_to_six": [4, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 185, "spokes_equal_to_six": [1, 4, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 186, "spokes_equal_to_six": [2, 4, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 187, "spokes_equal_to_six": [1, 2, 4, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 40, "cycles": 40, "outcome": "H"}
+{"mask": 188, "spokes_equal_to_six": [3, 4, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 189, "spokes_equal_to_six": [1, 3, 4, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 190, "spokes_equal_to_six": [2, 3, 4, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 38, "cycles": 38, "outcome": "H"}
+{"mask": 191, "spokes_equal_to_six": [1, 2, 3, 4, 5, 6, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 42, "cycles": 42, "outcome": "open"}
+{"mask": 192, "spokes_equal_to_six": [7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 14, "cycles": 14, "outcome": "H"}
+{"mask": 193, "spokes_equal_to_six": [1, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 20, "cycles": 20, "outcome": "H"}
+{"mask": 194, "spokes_equal_to_six": [2, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 195, "spokes_equal_to_six": [1, 2, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 196, "spokes_equal_to_six": [3, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 197, "spokes_equal_to_six": [1, 3, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 198, "spokes_equal_to_six": [2, 3, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 199, "spokes_equal_to_six": [1, 2, 3, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 200, "spokes_equal_to_six": [4, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 201, "spokes_equal_to_six": [1, 4, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 202, "spokes_equal_to_six": [2, 4, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 203, "spokes_equal_to_six": [1, 2, 4, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 204, "spokes_equal_to_six": [3, 4, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 205, "spokes_equal_to_six": [1, 3, 4, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 206, "spokes_equal_to_six": [2, 3, 4, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 207, "spokes_equal_to_six": [1, 2, 3, 4, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 208, "spokes_equal_to_six": [5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 22, "cycles": 22, "outcome": "H"}
+{"mask": 209, "spokes_equal_to_six": [1, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 210, "spokes_equal_to_six": [2, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 211, "spokes_equal_to_six": [1, 2, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 212, "spokes_equal_to_six": [3, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 213, "spokes_equal_to_six": [1, 3, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 214, "spokes_equal_to_six": [2, 3, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 215, "spokes_equal_to_six": [1, 2, 3, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 38, "cycles": 38, "outcome": "H"}
+{"mask": 216, "spokes_equal_to_six": [4, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 217, "spokes_equal_to_six": [1, 4, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 218, "spokes_equal_to_six": [2, 4, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 219, "spokes_equal_to_six": [1, 2, 4, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 220, "spokes_equal_to_six": [3, 4, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 221, "spokes_equal_to_six": [1, 3, 4, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 40, "cycles": 40, "outcome": "H"}
+{"mask": 222, "spokes_equal_to_six": [2, 3, 4, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 223, "spokes_equal_to_six": [1, 2, 3, 4, 5, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 42, "cycles": 42, "outcome": "open"}
+{"mask": 224, "spokes_equal_to_six": [6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 20, "cycles": 20, "outcome": "H"}
+{"mask": 225, "spokes_equal_to_six": [1, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 226, "spokes_equal_to_six": [2, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 227, "spokes_equal_to_six": [1, 2, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 228, "spokes_equal_to_six": [3, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 229, "spokes_equal_to_six": [1, 3, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 230, "spokes_equal_to_six": [2, 3, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 231, "spokes_equal_to_six": [1, 2, 3, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 232, "spokes_equal_to_six": [4, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 28, "cycles": 28, "outcome": "H"}
+{"mask": 233, "spokes_equal_to_six": [1, 4, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 234, "spokes_equal_to_six": [2, 4, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 235, "spokes_equal_to_six": [1, 2, 4, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 38, "cycles": 38, "outcome": "H"}
+{"mask": 236, "spokes_equal_to_six": [3, 4, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 34, "cycles": 34, "outcome": "H"}
+{"mask": 237, "spokes_equal_to_six": [1, 3, 4, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 238, "spokes_equal_to_six": [2, 3, 4, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 40, "cycles": 40, "outcome": "H"}
+{"mask": 239, "spokes_equal_to_six": [1, 2, 3, 4, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 42, "cycles": 42, "outcome": "open"}
+{"mask": 240, "spokes_equal_to_six": [5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 24, "cycles": 24, "outcome": "H"}
+{"mask": 241, "spokes_equal_to_six": [1, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 242, "spokes_equal_to_six": [2, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 243, "spokes_equal_to_six": [1, 2, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 244, "spokes_equal_to_six": [3, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 32, "cycles": 32, "outcome": "H"}
+{"mask": 245, "spokes_equal_to_six": [1, 3, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 38, "cycles": 38, "outcome": "H"}
+{"mask": 246, "spokes_equal_to_six": [2, 3, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 247, "spokes_equal_to_six": [1, 2, 3, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 42, "cycles": 42, "outcome": "open"}
+{"mask": 248, "spokes_equal_to_six": [4, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 30, "cycles": 30, "outcome": "H"}
+{"mask": 249, "spokes_equal_to_six": [1, 4, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 250, "spokes_equal_to_six": [2, 4, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 38, "cycles": 38, "outcome": "H"}
+{"mask": 251, "spokes_equal_to_six": [1, 2, 4, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 42, "cycles": 42, "outcome": "open"}
+{"mask": 252, "spokes_equal_to_six": [3, 4, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 36, "cycles": 36, "outcome": "H"}
+{"mask": 253, "spokes_equal_to_six": [1, 3, 4, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 42, "cycles": 42, "outcome": "open"}
+{"mask": 254, "spokes_equal_to_six": [2, 3, 4, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 42, "cycles": 42, "outcome": "open"}
+{"mask": 255, "spokes_equal_to_six": [1, 2, 3, 4, 5, 6, 7, 8], "red_exit": 0, "red": 0, "bound_exit": 0, "pairs": 48, "cycles": 48, "outcome": "open"}

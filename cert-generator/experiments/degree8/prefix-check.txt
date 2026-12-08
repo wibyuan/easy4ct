@@ -1,0 +1,4 @@
+rv-exit=6 original-exit=6
+rv : Level 4 expected on line 5534
+org: Level 4 expected on line 5534
+VERDICT: FAIL（日志: /mnt/c/Data/docs/阚海斌-曦源计划/output/repository-review-20261024/easy4ct/cert-generator/out-trial-8-edge-cycles.FsqQsI/diagnostic-prefix/prefix.partial.rv.log / /mnt/c/Data/docs/阚海斌-曦源计划/output/repository-review-20261024/easy4ct/cert-generator/out-trial-8-edge-cycles.FsqQsI/diagnostic-prefix/prefix.partial.orig.log）
