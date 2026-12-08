@@ -28,7 +28,8 @@
 
 #define D_MIN 7
 #define D_MAX 11
-#define DEPTH_MAX 9              /* 细分深度上限（present11 最深 L9，超过必无解） */
+#define DEPTH_MAX 11             /* discharge accepts levels 0 through MAXLEV-1. */
+#define DEFAULT_DEPTH 9
 #define ADJ_MAX 64               /* 轴数组尺寸（rv CARTVERT=5*MAXVAL+2=62） */
 #define MAXOUTLETS 110
 #define MAXSYM_ACTIVE 50    /* rv MAXSYM：活跃对称记录上限，超出即对抗器 Error */
@@ -1070,10 +1071,10 @@ static mkey axle_sig(const axle *A, uint64_t salt)
  *   nosym   — 禁用 S 对称叶
  *   norpred — 禁用 R 的本地预判（每节点盲 probe R 行）
  *   noh     — 禁用 H 毂盖叶
- *   depth12 — 细分深度上限放宽到 12（默认 9）
+ *   depth10/depth11 — deepest leaf level; legacy depth12 allows all 12 levels
  * 未列出的项保持默认全开。用于控制变量验证各模块贡献。 ── */
 static int ab_no_sym, ab_no_rpred, ab_no_h;
-static int ab_depth_max = -1;          /* -1 = DEPTH_MAX */
+static int ab_depth_max = DEFAULT_DEPTH;
 static void ablation_init(void)
 {
     const char *e = getenv("GEN_ABL");
@@ -1081,10 +1082,11 @@ static void ablation_init(void)
     if (strstr(e, "nosym")) ab_no_sym = 1;
     if (strstr(e, "norpred")) ab_no_rpred = 1;
     if (strstr(e, "noh")) ab_no_h = 1;
-    if (strstr(e, "depth12")) ab_depth_max = 12;
+    if (strstr(e, "depth10")) ab_depth_max = 10;
+    if (strstr(e, "depth11") || strstr(e, "depth12")) ab_depth_max = DEPTH_MAX;
     fprintf(stderr, "[abl] nosym=%d norpred=%d noh=%d depth<%d\n",
             ab_no_sym, ab_no_rpred, ab_no_h,
-            ab_depth_max < 0 ? DEPTH_MAX : ab_depth_max);
+            ab_depth_max);
 }
 
 /* 追加一行 → 补占位 Q.E.D. → fight。返回：1=该行被接受（错误落在占位行），
@@ -1366,7 +1368,6 @@ static int build_loop(int d, pseq *s)
 
         /* --- 细分（C 行展开子层） --- */
         int n = 0, m = 0;
-        int dmax_eff = ab_depth_max < 0 ? DEPTH_MAX : ab_depth_max;
         /* MAXSYM 保护（对照 rv CheckCondition）：本行若会被记录为对称源
          * （路径条件全 fan-free）且活跃 sym 已达 50，对抗器会 Error exit
          * ——生成器必须避免写出这样的 C 行，视同无细分可选。 */
@@ -1377,7 +1378,7 @@ static int build_loop(int d, pseq *s)
                 if (cond_n[i] <= 0 || cond_n[i] > 2 * d) { good = false; break; }
             if (good && nsyms >= MAXSYM_ACTIVE) sym_full = true;
         }
-        if (F->depth >= dmax_eff || sym_full ||
+        if (F->depth >= ab_depth_max || sym_full ||
             !pick_next_auto(&F->cur, F->last_n, F->last_t, &n, &m)) {
             tr("exhaust-cut", top, F->cnt_mark, s->cnt, F->depth);
             s->cnt = F->cnt_mark;          /* 整枝回溯 */
