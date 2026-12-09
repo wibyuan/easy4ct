@@ -8,8 +8,8 @@
 | present8-gen | 8 | 12625 | `edge + cycles`，L11 上限 | RSST 原版 + `verify_rv` 双验收 PASS |
 | present9-gen | 9 | 3633 | `edge + cycles`，L9 上限 | RSST 原版 + `verify_rv` 双验收 PASS |
 | present10-gen | 10 | 519 | `edge + cycles`，L9 上限 | RSST 原版 + `verify_rv` 双验收 PASS |
-| present11-gen | 11 | 183 | `edge + cycles`，L9 上限 | RSST 原版 + `verify_rv` 双验收 PASS |
+| present11-gen | 11 | 171 | `GEN_EXT=1 GEN_MAJORM=1` | RSST 原版 + `verify_rv` 双验收 PASS |
 
 行数包含 `Degree` 首行和 `Q.E.D.` 末行。RSST 官方对照为 d7=5301、d8=4425、d9=2809、d10=867、d11=343。
 
-这组证书来自同一套 `edge + cycles` 生成逻辑。d10 的 519 行和 d11 的 183 行与 d9 的 3633 行属于同一 L9 口径。d11 的其他深度实验不放入这组 canonical 文件。
+其中 d9 的 3633 行和 d10 的 519 行来自同一套 `edge + cycles`、L9 口径。d11 采用已归档的 171 行 `GEN_EXT=1 GEN_MAJORM=1` canonical 证书。
