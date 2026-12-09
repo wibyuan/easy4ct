@@ -1,0 +1,9 @@
+degree=7
+selection=edge
+cover=cycles
+max_leaf_level=11
+search_exit=0
+search_seconds=18306
+lines=30667
+sha256=da5bf70a4aafc8c576e0ef3fc340eae4079d9425407475f59e6343b557a008fd
+[stats] probes=15369 accepts=15368 maxlen=30664 | rej H1=0 H2=0 S=0 R=0
