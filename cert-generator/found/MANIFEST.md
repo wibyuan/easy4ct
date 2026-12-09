@@ -1,6 +1,6 @@
 # found/ 证书清单
 
-`found/` 根目录中的 `presentN-gen` 是各度数当前采用的 canonical 证书。每份文件都可以直接交给 RSST 原版 `discharge` 和项目复核器验收。对应的 `.orig.log` 与 `.rv.log` 是两次验收日志。
+`found/` 根目录中的 `presentN-gen` 是各度数当前采用的 canonical 证书。每份文件都可以直接交给 RSST 原版 `discharge` 和项目复核器验收。
 
 | 文件 | 度 | 行数 | 生成方式 | 验证 |
 |---|---:|---:|---|---|
