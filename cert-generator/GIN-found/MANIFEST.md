@@ -5,10 +5,10 @@
 | 中心度数 | GIN 证书 | 确定性生成器 | RSST 原证书 | 实验记录 |
 |---:|---:|---:|---:|---|
 | 11 | [139](present11) | 171 | 343 | `d11-existing-proof-local-15102/sweep-4` |
-| 10 | [367](present10) | 519 | 867 | `d10-local-wide-15201/sweep-1` |
-| 9 | [1,779](present9) | 3,633 | 2,809 | `d9-existing-proof-local-15101/sweep-2` |
-| 8 | [2,679](present8) | 12,625 | 4,425 | `d8-existing-proof-local-15101/sweep-3` |
-| 7 | [2,275](present7) | 30,667 | 5,301 | `d7-local-rollouts-15001/sweep-4` |
+| 10 | [359](present10) | 519 | 867 | `d10-local-wide-15201/sweep-2` |
+| 9 | [1,641](present9) | 3,633 | 2,809 | `d9-local-wide-15201/sweep-2` |
+| 8 | [2,517](present8) | 12,625 | 4,425 | `d8-local-wide-15201/sweep-2` |
+| 7 | [2,183](present7) | 30,667 | 5,301 | `d7-local-wide-15201/sweep-2` |
 
 在仓库根目录用 Linux 或 WSL 运行以下命令，逐份调用原版 `discharge` 和项目复核器 `verify_rv`。每份证书均应输出 `VERDICT: PASS`。
 
