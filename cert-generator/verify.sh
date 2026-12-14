@@ -12,7 +12,7 @@
 set -u
 F=${1:?用法: verify.sh <候选文件> [timeout秒]}
 T=${2:-300}
-ROOT=$(git -C "$(dirname -- "$0")" rev-parse --show-toplevel) || exit 9
+ROOT=$(realpath -- "$(dirname -- "$0")/..") || exit 9
 CODE=$(realpath -- "${GEN_INPUT_DIR:-$ROOT/rsst/code}") || exit 9
 
 case "$F" in /*) ;; *) F="$(pwd)/$F" ;; esac
