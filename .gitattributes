@@ -8,3 +8,7 @@
 /cert-generator/run.sh text eol=lf
 /cert-generator/verify.sh text eol=lf
 /cert-generator/check-records.sh text eol=lf
+/cert-generator/check_rocq.py text eol=lf
+/cert-generator/present_to_rocq.py text eol=lf
+/cert-generator/matched/* text eol=lf
+/rocq/present*.v text eol=lf

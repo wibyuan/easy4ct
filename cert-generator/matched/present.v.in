@@ -1,0 +1,75 @@
+(* (c) Copyright 2006-2018 Microsoft Corporation and Inria.                  *)
+(* Distributed under the terms of CeCILL-B.                                  *)
+From mathcomp Require Import ssreflect ssrfun ssrbool eqtype ssrnat seq choice.
+From mathcomp Require Import fintype path fingraph bigop ssralg ssrnum ssrint.
+From fourcolor Require Import hypermap geometry patch coloring birkhoff embed.
+From fourcolor Require Import quiz quiztree part redpart discharge hubcap.
+From fourcolor Require Import present cfmap cfcontract cfreducible configurations.
+Set SsrOldRewriteGoalsOrder.  (* change Set to Unset when porting the file, then remove the line when requiring MathComp >= 2.6 *)
+
+
+Set Implicit Arguments.
+Unset Strict Implicit.
+Unset Printing Implicit Defensive.
+
+Definition indices := [:: @INDICES@].
+Definition selected := [seq nth cf000 the_configs i | i <- indices].
+
+Lemma selected_reducibility : reducibility -> reducible_in_range 0 (size selected) selected.
+Proof.
+move=> red i _ lt_i.
+rewrite /selected size_map in lt_i.
+rewrite /selected (nth_map 0) //.
+apply: red (leq0n _) _.
+have ok : all (fun j => j < size the_configs) indices by exact <: isT.
+exact: (allP ok _ (mem_nth 0 lt_i)).
+Qed.
+
+Section Restricted.
+Variable hc : hubcap.
+Variable p0 p : part.
+Hypothesis red_check : reducibility.
+
+Definition selected_quiz_tree := Eval vm_compute in cfquiz_tree selected.
+
+Let selected_redpart := redpart selected_quiz_tree.
+
+Lemma no_fit_selected_redpart G :
+    minimal_counter_example G ->
+  forall (x : G) p', selected_redpart p' -> ~~ exact_fitp x p'.
+Proof.
+move=> cexG x p1 redp1; apply: (no_fit_redpart cexG) p1 redp1 x => x.
+move Dq: selected_quiz_tree => q.
+have{q Dq} <-: cfquiz_tree selected = q by exact <: Dq.
+have subset_red := selected_reducibility red_check; have:= subset_red; move Dcfs: selected => cfs red_cfs.
+apply/negP; case/(qzt_fit_cfquiz cexG)=> [cf ltcf [qz fit_qz [cf_ok [u qz_u]]]].
+wlog{x fit_qz} [x fit_qz]: G cexG / exists x : G, fitqz x qz.
+  move=> IH; case: fit_qz; apply: IH; first exact: cexG.
+  exact: minimal_counter_example_mirror.
+have red_cf: cfreducible (nth cf000 cfs cf).
+  by have:= subset_red cf (leq0n cf); rewrite Dcfs => /(_ ltcf).
+have embedG := quiz_preembedding cexG cf_ok qz_u fit_qz.
+exact: not_embed_reducible cexG cf_ok embedG red_cf.
+Qed.
+
+(* Reducible. *)
+Lemma restricted_by_reducibility : selected_redpart p -> succeeds_in p0 p.
+Proof. by move=> Hp _ G x [cexG nFx]; apply: no_fit_selected_redpart. Qed.
+
+(* Hubcap T[j1,j2]<=b1 ... [] *)
+
+Lemma restricted_by_hubcap :
+  let n := size_part p in
+    hubcap_cover n hc && hubcap_fit selected_redpart (the_drule_fork n) p hc ->
+  succeeds_in p0 p.
+Proof.
+move=> n fit_hc _ G x [cexG pos_x].
+exact: (hubcap_fit_bound cexG (no_fit_selected_redpart cexG)) fit_hc.
+Qed.
+
+
+End Restricted.
+Arguments restricted_by_reducibility {p0 p} red_check _ _ {G x}.
+Arguments restricted_by_hubcap hc {p0 p} red_check _ _ {G x}.
+Ltac RestrictedReduce := by apply restricted_by_reducibility; last exact <: isT.
+Ltac RestrictedHubcap hc := by apply (restricted_by_hubcap hc); last exact <: isT.
