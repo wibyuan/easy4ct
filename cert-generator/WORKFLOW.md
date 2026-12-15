@@ -50,7 +50,7 @@ wc -lc "$run"/matched/present*.v
 wc -c "$run"/matched/present*.vo
 ```
 
-Rocq 从原库的 `reducibility` 推出各子集可约，随后仅用各自的子集检查毂盖和可约性。命令重新编译五个模块及其下游证明，结果写入本次运行的 `matched/`。模板根据 fourcolor 的 `present.v` 改写，沿用 CeCILL-B 许可。[实验结果](../DEVLOG.md#只用每棵树命中的构型) · [模板](matched/present.v.in) · [上游源码](https://github.com/rocq-community/fourcolor/blob/c1d6b1cd5288bea4b067aac13cdde3c18dffe018/theories/proof/present.v) · [许可](matched/LICENSE)
+Rocq 从原库的 `reducibility` 推出各子集可约，随后仅用各自的子集检查毂盖和可约性。命令重新编译五个模块及其下游证明，结果写入本次运行的 `matched/`。模板根据 fourcolor 的 `present.v` 改写，沿用 CeCILL-B 许可。[实验结果](../README.md#换进-rocq-证明后脚本缩短了多少) · [模板](matched/present.v.in) · [上游源码](https://github.com/rocq-community/fourcolor/blob/c1d6b1cd5288bea4b067aac13cdde3c18dffe018/theories/proof/present.v) · [许可](matched/LICENSE)
 
 ## 单份核验和转换
 

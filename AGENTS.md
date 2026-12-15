@@ -1,6 +1,6 @@
 # easy4ct 协作约定
 
-当前进展见 [DEVLOG](DEVLOG.md)，证书来源和复验步骤见 [证书清单](cert-generator/GIN-found/MANIFEST.md)。
+当前进展见 [项目首页](README.md)，证书来源和复验步骤见 [证书清单](cert-generator/GIN-found/MANIFEST.md)。
 
 - GIN 用自己搜索产生的数据训练。RSST 原证书和确定性证书只作对照。搜索器负责检查对称复用 `S`，模型只看当前局面。
 - 实验记录保留输入、权重版本、种子、预算和结果。区分从空树生成、单轮重组和跨轮组合，注明未闭合的搜索。
