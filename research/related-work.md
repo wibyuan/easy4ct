@@ -6,7 +6,7 @@
 2. 给出度 7 到 11 的五份完整 `present`，可交给原版 `discharge` 检查。
 3. 五份证明合计少于原版的 13,735 个显式节点，并能逐份核对。
 
-easy4ct 给出这样一组证书，合计 **3,477 个节点**。这个结果给出了固定输入下可达到的一个上界。最优长度仍然未知。检索对中文学位论文、未公开实现和私有实验的覆盖有限，首创性仍待更多证据。[五份证书与复验](../cert-generator/GIN-found/MANIFEST.md) · [原版数据](../rsst/code/) · [RSST 放电说明](https://arxiv.org/abs/1401.6485)
+easy4ct 给出这样一组证书，合计 **3,185 个节点**。这个结果给出了固定输入下可达到的一个上界。最优长度仍然未知。检索对中文学位论文、未公开实现和私有实验的覆盖有限，首创性仍待更多证据。[五份证书与复验](../cert-generator/GIN-found/MANIFEST.md) · [原版数据](../rsst/code/) · [RSST 放电说明](https://arxiv.org/abs/1401.6485)
 
 ## 先看直接改树的工作
 
@@ -21,12 +21,12 @@ Juan De la Rosa 的 *Four-Colour Theorem: Kempe-Span Theory & Reduced Unavoidabl
 | 中心度数 | RSST 原版 | De la Rosa 固定规则、633 项 | De la Rosa 调整规则、604 项 | easy4ct |
 |---:|---:|---:|---:|---:|
 | 11 | [341](../rsst/code/present11) | [363](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota/bundle/present11) | [363](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/best_bundle/present11) | [57](../cert-generator/GIN-found/present11) |
-| 10 | [865](../rsst/code/present10) | [997](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota/bundle/present10) | [1,017](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/best_bundle/present10) | [251](../cert-generator/GIN-found/present10) |
-| 9 | [2,807](../rsst/code/present9) | [3,191](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota/bundle/present9) | [3,293](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/best_bundle/present9) | [799](../cert-generator/GIN-found/present9) |
-| 8 | [4,423](../rsst/code/present8) | [5,545](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota/bundle/present8) | [5,901](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/best_bundle/present8) | [1,275](../cert-generator/GIN-found/present8) |
-| 7 | [5,299](../rsst/code/present7) | [6,001](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota/bundle/present7) | [6,285](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/best_bundle/present7) | [1,095](../cert-generator/GIN-found/present7) |
-| **合计** | **13,735** | **16,097** | **16,859** | **3,477** |
-| 其中分裂 | 6,865 | 8,046 | 8,427 | 1,736 |
+| 10 | [865](../rsst/code/present10) | [997](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota/bundle/present10) | [1,017](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/best_bundle/present10) | [229](../cert-generator/GIN-found/present10) |
+| 9 | [2,807](../rsst/code/present9) | [3,191](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota/bundle/present9) | [3,293](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/best_bundle/present9) | [709](../cert-generator/GIN-found/present9) |
+| 8 | [4,423](../rsst/code/present8) | [5,545](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota/bundle/present8) | [5,901](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/best_bundle/present8) | [1,183](../cert-generator/GIN-found/present8) |
+| 7 | [5,299](../rsst/code/present7) | [6,001](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota/bundle/present7) | [6,285](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/best_bundle/present7) | [1,007](../cert-generator/GIN-found/present7) |
+| **合计** | **13,735** | **16,097** | **16,859** | **3,185** |
+| 其中分裂 | 6,865 | 8,046 | 8,427 | 1,590 |
 
 固定规则的版本与原版各有 633 项，按每条构型记录首行的标识取交集，共有 567 个标识相同。这个数只比较标识。逐路径比对又发现，两组外部证书都在原位置保留了全部 6,865 个原分裂及其条件，分别把 296 和 501 个原叶子进一步展开。于是两组证明分别多出 1,181 和 1,562 个分裂。这说明即使构型表更短，验证器要读的分支也可能更多。[固定规则文件包](https://github.com/jdlar1/four-colours/tree/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota/bundle) · [604 项文件包](https://github.com/jdlar1/four-colours/tree/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/best_bundle) · [作者的逐度统计](https://github.com/jdlar1/four-colours/blob/0fc09124809e6239f94617a38eabc9aaa1056f06/four-colours/sota_rules_v2/report.md#L57-L68)
 
